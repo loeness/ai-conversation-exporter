@@ -9,6 +9,7 @@
 <p align="center">
   <strong>English</strong> ·
   <a href="docs/readme/README.zh-CN.md">简体中文</a> ·
+  <a href="docs/readme/README.zh-TW.md">繁體中文</a> ·
   <a href="docs/readme/README.es.md">Español</a> ·
   <a href="docs/readme/README.ja.md">日本語</a> ·
   <a href="docs/readme/README.ko.md">한국어</a> ·
@@ -19,7 +20,7 @@
 
 <p align="center">
   <a href="https://github.com/loeness/GptExporter/actions/workflows/check.yml"><img src="https://github.com/loeness/GptExporter/actions/workflows/check.yml/badge.svg" alt="Source checks"></a>
-  <a href="LICENSE">MIT license</a> · <a href="#version-history">v1.6.0</a> · Chrome &amp; Edge
+  <a href="LICENSE">MIT license</a> · <a href="#version-history">v1.6.1</a> · Chrome &amp; Edge
 </p>
 
 <p align="center">
@@ -78,7 +79,7 @@ The reader lets you pick individual messages and available ChatGPT branches. Set
 2. Open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, and choose **Load unpacked**. Select the repository’s **`extension/`** folder.
 3. Refresh an open conversation on a supported site and click **Select**. Choose your messages and format. For PDF, adjust the preview and then download.
 
-To change the interface language, open the extension from the browser toolbar and use **Export settings → Language**. English is the default; all eight README languages are available. This setting changes the interface, not the original conversation content.
+To change the interface language, open the extension from the browser toolbar and use **Export settings → Language**. English is the default; all nine README languages are available. This setting changes the interface, not the original conversation content.
 
 To update an unpacked installation, run `git pull --ff-only` in the checkout. Reload the extension from the browser’s extensions page and refresh the conversation tab.
 
@@ -101,6 +102,7 @@ Rendering, file generation, and manual cropping run in the browser. There is no 
 
 | Version | Highlights |
 | --- | --- |
+| **1.6.1** | Added Traditional Chinese (繁體中文) to the extension and README. English remains the default. |
 | **1.6.0** | English by default, with eight interface languages in the extension settings. The choice is saved locally and applied to the launcher, reader, PDF preview, and capture panel. |
 | **1.5.1** | Standalone SVG in the reader; broader SVG, Mermaid, and native-chart support in PDF; reliable quick export for supported visual cards; better pagination for short comparisons; aligned monospaced diagrams; three mixed visual stress rounds. |
 | **1.5.0** | Automatic preview of selected ChatGPT images; chat layout and filtering for PDF; toolbar export preferences and optional copying for non-PDF formats. |

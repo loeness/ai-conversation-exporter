@@ -8,7 +8,7 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const extension = path.join(root, 'extension');
 const out = path.join(root, 'test-results', 'i18n-' + Date.now());
-const languages = ['en', 'zh-CN', 'es', 'ja', 'ko', 'ru', 'fr', 'de'];
+const languages = ['en', 'zh-CN', 'zh-TW', 'es', 'ja', 'ko', 'ru', 'fr', 'de'];
 const fixture = '<!doctype html><meta charset="utf-8"><title>Localization fixture</title><main>' +
   '<article data-testid="conversation-turn-1"><div data-message-author-role="user" data-message-id="u1">' +
   '<div class="whitespace-pre-wrap">Keep this exact sentence. 原文不变。</div></div></article>' +
@@ -40,7 +40,7 @@ const translate = (lang, key) => lang === 'zh-CN' ? key : require('../extension/
     const popup = await browser.newPage();
     await popup.goto(base + 'popup.html');
     const select = popup.locator('#interface-language');
-    await popup.waitForFunction(() => document.querySelector('#interface-language').options.length === 8 &&
+    await popup.waitForFunction(() => document.querySelector('#interface-language').options.length === 9 &&
       !document.querySelector('#interface-language').disabled);
     assert.equal(await select.inputValue(), 'en', 'fresh install defaults to English even in Japanese Chromium');
     assert.deepEqual(await select.locator('option').evaluateAll(items => items.map(x => x.value)), languages);
@@ -93,18 +93,22 @@ const translate = (lang, key) => lang === 'zh-CN' ? key : require('../extension/
     await reader.locator('[data-format="pdf"]').click();
     await reader.waitForFunction(() => !document.querySelector('#pdf-preview-download').disabled);
     const beforeSwitch = await reader.locator('#pdf-preview-frame').getAttribute('src');
-    await select.selectOption('fr');
-    await popup.waitForFunction(() => document.documentElement.lang === 'fr');
+    await select.selectOption('zh-TW');
+    await popup.waitForFunction(() => document.documentElement.lang === 'zh-TW');
     await reader.waitForFunction(old => document.querySelector('#pdf-preview-frame').getAttribute('src') !== old &&
       !document.querySelector('#pdf-preview-download').disabled, beforeSwitch);
     await reader.locator('#close-pdf-preview').click();
     await popup.reload();
-    await popup.waitForFunction(() => document.documentElement.lang === 'fr');
-    assert.equal(await select.inputValue(), 'fr', 'language persists after reopening settings');
+    await popup.waitForFunction(() => document.documentElement.lang === 'zh-TW');
+    assert.equal(await select.inputValue(), 'zh-TW', 'language persists after reopening settings');
     const missing = await browser.newPage();
     await missing.goto(base + 'reader.html');
     await missing.locator('#load-error:not([hidden])').waitFor();
-    assert.equal(await missing.locator('#error-title').innerText(), translate('fr', '无法打开这份导出'));
+    assert.equal(await missing.locator('#error-title').innerText(), translate('zh-TW', '无法打开这份导出'));
+    const demo = await browser.newPage();
+    await demo.goto(base + 'reader.html?demo=1');
+    await demo.getByText('怎麼提問才能得到更有用的答案？', {exact: true}).last().waitFor();
+    await demo.close();
 
     // The browser popup targets the active page, unlike opening popup.html as a tab.
     const [chatTab] = await worker.evaluate(url => chrome.tabs.query({url}), chat.url());
@@ -112,26 +116,29 @@ const translate = (lang, key) => lang === 'zh-CN' ? key : require('../extension/
     await popup.locator('#start-visual-capture').evaluate(button => button.click());
     const panel = chat.locator('#gpt-exporter-visual-capture');
     await panel.waitFor();
-    assert.equal(await panel.locator('#save').innerText(), translate('fr', '保存当前帧'));
+    assert.equal(await panel.locator('#save').innerText(), translate('zh-TW', '保存当前帧'));
     const settings = await browser.newPage();
     await settings.goto(base + 'popup.html');
     await settings.locator('#interface-language').selectOption('de');
     await chat.waitForFunction(() => document.querySelector('#gpt-exporter-visual-capture')?.lang === 'de');
     assert.equal(await panel.locator('#save').innerText(), translate('de', '保存当前帧'));
+    await settings.locator('#interface-language').selectOption('zh-TW');
+    await chat.waitForFunction(() => document.querySelector('#gpt-exporter-visual-capture')?.lang === 'zh-TW');
+    assert.equal(await panel.locator('#save').innerText(), '儲存目前影格');
     await panel.locator('#close').click();
 
     await chat.locator('#gpt-exporter-menu-toggle').click();
     const before = await worker.evaluate(async () => (await chrome.downloads.search({})).map(item => item.id));
     await chat.locator('#gpt-exporter-selection-menu [data-preset="all"]').click();
-    const quickStatus = translate('de', '已导出 {0} 条消息为 PDF{1}。').replace('{0}', '2').replace('{1}', '');
+    const quickStatus = translate('zh-TW', '已导出 {0} 条消息为 PDF{1}。').replace('{0}', '2').replace('{1}', '');
     await chat.waitForFunction(expected => document.querySelector('#gpt-exporter-launcher')
       ?.shadowRoot?.querySelector('.status').textContent === expected, quickStatus);
     const quickFile = await worker.evaluate(async previous => (await chrome.downloads.search({state:'complete'}))
       .find(item => !previous.includes(item.id)), before);
     assert.ok(quickFile, 'quick PDF download is marked as complete');
     assert.equal(fs.readFileSync(quickFile.filename).subarray(0, 5).toString(), '%PDF-');
-    fs.copyFileSync(quickFile.filename, path.join(out, 'de-quick.pdf'));
+    fs.copyFileSync(quickFile.filename, path.join(out, 'zh-TW-quick.pdf'));
     assert.deepEqual(errors, []);
-    console.log('Default English, all eight languages, saved preference, error states and capture verified: ' + out);
+    console.log('Default English, all nine languages, saved preference, error states and capture verified: ' + out);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

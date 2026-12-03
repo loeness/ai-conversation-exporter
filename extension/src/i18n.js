@@ -5,7 +5,7 @@
   const KEY = 'gptExporter.interfaceLanguage';
   const DEFAULT = 'en';
   const languages = Object.freeze({
-    en: 'English', 'zh-CN': '简体中文', es: 'Español', ja: '日本語',
+    en: 'English', 'zh-CN': '简体中文', 'zh-TW': '繁體中文', es: 'Español', ja: '日本語',
     ko: '한국어', ru: 'Русский', fr: 'Français', de: 'Deutsch'
   });
   const dictionaries = root.GptExporterLocales || {};

@@ -85,7 +85,14 @@
 
   function makeDemoConversation() {
     const now = new Date().toISOString();
-    const sampleInChinese = root.GptExporter.i18n?.language === "zh-CN";
+    const language = root.GptExporter.i18n?.language;
+    const sampleInChinese = language === 'zh-CN';
+    const traditionalSample = language === 'zh-TW' ? [
+      '怎麼提問才能得到更有用的答案？',
+      '先說明目標，再補上會影響答案的背景，最後指定格式或限制。',
+      '如果有很多背景資料，該怎麼取捨？',
+      '先放上可能改變答案的資訊，其餘內容可以另外補充。'
+    ] : null;
     return {
       schemaVersion: 1,
       title: t("一份关于好问题的示例对话"),
@@ -117,7 +124,11 @@
           text: sampleInChinese ? '可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。' : 'Lead with the facts that could change the answer. Put the rest in a separate note.',
           html: sampleInChinese ? '<p>可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。</p>' : '<p>Lead with the facts that could change the answer. Put the rest in a separate note.</p>'
         }
-      ]
+      ].map((message, index) => {
+        if (!traditionalSample) return message;
+        const text = traditionalSample[index];
+        return {...message, markdown: text, text, html: '<p>' + text + '</p>'};
+      })
     };
   }
 
