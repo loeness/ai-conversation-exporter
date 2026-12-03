@@ -9,7 +9,8 @@
   const FENCE = '```';
   const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
   const CONTROL_FALLBACK = /^(?:Current selection unavailable[.]?|当前(?:选择|选项|所选项)不可用[。.]?)$/im;
-  const GRAPHIC_TYPES = new Set(['svg', 'grid', 'slider', 'line-chart', 'bar-chart']);
+  const GRAPHIC_TYPES = new Set(['svg', 'grid', 'slider', 'progress', 'progress-bar', 'line-chart', 'bar-chart']);
+  const LAYOUT_TYPES = new Set(['box', 'card', 'row', 'col', 'column', 'stack', 'div', 'section', 'grid-item']);
 
   function childrenOf(node) {
     return node && Array.isArray(node.children) ? node.children : [];
@@ -17,9 +18,11 @@
 
   function sceneText(node, portable = false) {
     if (typeof node === 'string' || typeof node === 'number') return String(node);
-    if (!node) return '';
+    if (!node || node.props?.hidden === true || node.props?.style?.display === 'none') return '';
     if (node.type === 'math') return String(node.props?.value || '');
-    if (node.type === 'slider') return portable ? String(node.props?.value ?? '') : '';
+    if (['slider', 'progress', 'progress-bar'].includes(node.type)) {
+      return portable ? String(node.props?.value ?? node.props?.defaultValue ?? '') : '';
+    }
     const children = childrenOf(node);
     const separator = portable && !['text', 'title', 'caption', 'label', 'bold', 'strong'].includes(node.type) ? '\n' : '';
     return children.map((child) => sceneText(child, portable)).filter(Boolean).join(separator);
@@ -27,10 +30,18 @@
 
   function isVisual(node) {
     if (!node || typeof node !== 'object') return false;
+    if (node.props?.hidden === true || node.props?.style?.display === 'none') return false;
     if (GRAPHIC_TYPES.has(node.type)) return true;
     const children = childrenOf(node);
-    if ((node.type === 'row' || node.type === 'grid') &&
-        children.filter((child) => child?.type === 'box' && (child.props?.background || child.props?.border)).length >= 2) return true;
+    if (LAYOUT_TYPES.has(node.type)) {
+      const tiles = children.filter((child) => {
+        if (!LAYOUT_TYPES.has(child?.type) || child.props?.hidden === true || child.props?.style?.display === 'none') return false;
+        const props = child.props ?? {};
+        return child.type === 'card' || props.background || props.backgroundColor || props.border ||
+          props.selected || props.style?.background || props.style?.backgroundColor || props.style?.border;
+      });
+      if (tiles.length >= 2) return true;
+    }
     return children.some(isVisual);
   }
 

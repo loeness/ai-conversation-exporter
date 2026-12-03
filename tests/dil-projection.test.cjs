@@ -45,3 +45,14 @@ test('leaves ambiguous fallback spans and unresolved sibling content intact', ()
   const unresolved = [heading, 'Unsupported scene and explanation.', closing].join('\n\n');
   assert.equal(projectDilVisuals(unresolved, payload([question, diagram, 'globalThis.unknown()', conclusion])), unresolved);
 });
+
+test('keeps styled tiles as a scene and omits hidden details from the portable view', () => {
+  const tiles = `__dil.jsx('div', { style: { display: 'flex' } },
+    __dil.jsx('div', { style: { width: '35%', backgroundColor: 'mistyrose' } }, 'Local data'),
+    __dil.jsx('div', { style: { width: '65%', background: '#acf' } }, 'Remote data'),
+    __dil.jsx('p', { hidden: true }, globalThis.unsupported()),
+    __dil.jsx('tooltip', null, 'Hover hint'))`;
+  const result = projectDilVisuals(heading + '\n\nFallback\n\n' + closing, payload([question, tiles, conclusion]));
+  assert.match(result, /"width":"35%","backgroundColor":"mistyrose"/);
+  assert.equal(portableDilMarkdown(result), heading + '\n\nLocal data\nRemote data\n\n' + closing);
+});

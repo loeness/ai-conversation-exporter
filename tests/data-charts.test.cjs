@@ -3,7 +3,7 @@ const test = require('node:test');
 const { JSDOM } = require('jsdom');
 
 require('../extension/src/data-charts.js');
-const { dataChartPlaceholder, restoreDataCharts } = global.GptExporter;
+const { dataChartPlaceholder, restoreDataCharts, createDataChartFigure, normalizeDataChartPayload } = global.GptExporter;
 const png = 'data:image/png;base64,iVBORw==';
 
 function chart(overrides = {}) {
@@ -25,10 +25,11 @@ function fixture(markup) {
   const markers = [];
   const dashes = [];
   const segments = [];
+  const rectangles = [];
   canvas.getContext = () => ({
-    scale() {}, fillRect() {}, beginPath() {}, moveTo() {}, stroke() {},
+    scale() {}, fillRect(...rect) { rectangles.push(rect); }, beginPath() {}, moveTo() {}, stroke() {},
     lineTo(x, y) { segments.push([x, y]); },
-    save() {}, rect() {}, clip() {}, restore() {}, fill() {},
+    save() {}, rect() {}, clip() {}, restore() {}, fill() {}, translate() {}, rotate() {},
     setLineDash(dash) { dashes.push(dash); },
     fillText(label) { labels.push(label); },
     arc(x, y) { markers.push([x, y]); }
@@ -38,7 +39,7 @@ function fixture(markup) {
     assert.deepEqual([this.width, this.height], [1520, 780]);
     return png;
   };
-  return { container: window.document.querySelector('main'), canvas, labels, markers, dashes, segments };
+  return { container: window.document.querySelector('main'), canvas, labels, markers, dashes, segments, rectangles };
 }
 
 test('renders flow labels, values and explicit domain to a local high DPI PNG', () => {
@@ -92,7 +93,7 @@ test('keeps labels as text, strips unused payload fields and rejects forged attr
 test('omits unsupported or invalid specifications and handles a constant numeric series', () => {
   const invalid = [
     '{"charts_widget_v2":',
-    chart({ chartType: 'bar' }),
+    chart({ chartType: 'radar' }),
     chart({ yAxisMin: 12 }),
     chart({ data: [{ round: '1', flow: '4', limit: 12 }] }),
     chart({ data: Array.from({ length: 61 }, () => ({ round: '1', flow: 1, limit: 12 })) })
@@ -110,6 +111,44 @@ test('omits unsupported or invalid specifications and handles a constant numeric
   assert.ok(labels.includes('0.25'));
   assert.equal(markers.length, 2);
   assert.ok(markers.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+});
+
+test('draws grouped bars on both sides of zero and keeps the axis units', () => {
+  const payload = chart({ chartType: 'bar', xAxisLabel: '轮次', yAxisLabel: '流量', yAxisUnit: 'Gbps',
+    yAxisMin: undefined, yAxisMax: undefined,
+    data: [{ round: '初始', flow: -6, limit: 0 }, { round: '后续', flow: 10, limit: 4 }] });
+  const { container, rectangles, labels } = fixture(dataChartPlaceholder(payload));
+  restoreDataCharts(container);
+  assert.match(container.querySelector('figcaption').textContent, /柱状图（轮次 \/ 流量 \(Gbps\)）/);
+  assert.ok(labels.includes('流量 (Gbps)'));
+  const [negative, positive, zero] = rectangles.slice(3);
+  assert.equal(negative[1], zero[1]);
+  assert.ok(positive[1] < zero[1]);
+  assert.ok(negative[3] > 1 && positive[3] > 1);
+  assert.equal(zero[3], 1);
+});
+
+test('supports a pie widget alias and keeps category values and percentages in the legend', () => {
+  const pie = { chars_widget_v2: { content: { chartType: 'pie', nameKey: '单位', valueKey: '流量',
+    yUnit: 'TB', data: [{ 单位: '其中一项', 流量: 3 }, { 单位: '另一项', 流量: 1 }, { 单位: '无流量', 流量: 0 }] } } };
+  const { container, markers, labels } = fixture(dataChartPlaceholder(JSON.stringify(pie)));
+  restoreDataCharts(container);
+  assert.equal(markers.length, 2);
+  assert.ok(labels.includes('TB') && labels.includes('其中一项') && labels.includes('3 (75%)') && labels.includes('0 (0%)'));
+  assert.match(container.querySelector('img').alt, /其中一项：3.*无流量：0/);
+  pie.chars_widget_v2.content.data[2].流量 = -1;
+  assert.equal(normalizeDataChartPayload(pie), null);
+});
+
+test('maps scatter positions to numeric axes and clips points outside explicit bounds', () => {
+  const spec = normalizeDataChartPayload({ type: 'scatter', xLabel: '延迟', xUnit: 'ms', yLabel: '变化量',
+    xAxisMin: -10, xAxisMax: 10, data: [[-10, -1], [0, 0], [10, 1], [20, 0]] });
+  const { container, markers, labels } = fixture('');
+  const figure = createDataChartFigure(container.ownerDocument, spec);
+  assert.match(figure.querySelector('figcaption').textContent, /散点图（延迟 \(ms\) \/ 变化量）/);
+  assert.deepEqual(markers.slice(1), [[110, 327], [425, 202.5], [740, 78]]);
+  assert.ok(labels.includes('-10') && labels.includes('0') && labels.includes('10'));
+  assert.equal(createDataChartFigure(container.ownerDocument, { ...spec, xMin: 100 }), null);
 });
 
 test('keeps surrounding prose and removes the payload when Canvas is unavailable', () => {

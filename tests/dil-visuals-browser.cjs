@@ -66,8 +66,11 @@ DIL.render(__dil.jsx(() => {
         value: level, min: 0, max: 100, step: 1,
         onChange: () => { document.documentElement.dataset.dilVisualCallbackRan = 'yes'; setLevel(100); }
       }),
-      __dil.jsx('box', { width: level + '%', height: 12, background: '#127940' }),
-      __dil.jsx('box', { width: (100 - level) + '%', height: 12, background: '#bd561a' })),
+      __dil.jsx('div', { style: { display: 'flex' } },
+        __dil.jsx('box', { style: { width: level + '%', height: 12, backgroundColor: 'rgb(18, 121, 64)' } }),
+        __dil.jsx('box', { style: { width: (100 - level) + '%', height: 12, background: '#bd561a' } }),
+        __dil.jsx('p', { hidden: true }, 'Hidden capacity hint.'),
+        __dil.jsx('tooltip', null, 'Hover-only explanation.'))),
     __dil.jsx('card', null,
       __dil.jsx('title', null, 'Survey stage'),
       __dil.jsx('svg', { viewBox: '0 0 160 60' },
@@ -143,7 +146,7 @@ function assertText(text, { cardText = true } = {}) {
     assert.ok(index >= 0, `Missing or out of order: ${snippet}\n${body}`);
     offset = index + snippet.length;
   }
-  assert.doesNotMatch(body, /Unrendered|Synthetic DOM fallback|PRIVATE_SURVEY|filecite|turn0file987|[\uE200-\uE202]|25% recorded|Survey finished|Survey planned|__dil|DIL\.render|ge-static-visual/i);
+  assert.doesNotMatch(body, /Unrendered|Synthetic DOM fallback|PRIVATE_SURVEY|filecite|turn0file987|[\uE200-\uE202]|25% recorded|Survey finished|Survey planned|Hidden capacity hint|Hover-only explanation|__dil|DIL\.render|ge-static-visual/i);
   assert.ok(!body.includes(transcriptQuestion), 'The reader uses the shared conversation graph for the question');
   if (cardText) assert.equal(body.split(currentStep).length - 1, 1, 'The recorded step occurs once');
 }
@@ -173,8 +176,10 @@ async function assertPreview(reader) {
   const capacity = response.locator('.ge-dil-card').filter({ hasText: 'Intake capacity' });
   const bars = await capacity.locator('.ge-dil-box').evaluateAll(items => items.map(item => ({
     fraction: item.getBoundingClientRect().width / item.parentElement.clientWidth,
+    y: item.getBoundingClientRect().y,
     color: getComputedStyle(item).backgroundColor
   })));
+  assert.equal(bars[0].y, bars[1].y, 'The two portions share a row');
   assert.deepEqual(bars.map(({ color }) => color), ['rgb(18, 121, 64)', 'rgb(189, 86, 26)']);
   for (const [index, proportion] of [0.63, 0.37].entries()) {
     assert.ok(Math.abs(bars[index].fraction - proportion) < 0.04, 'Capacity bar reflects the saved setting');
@@ -259,7 +264,9 @@ async function run() {
   }
 }
 
-run().catch(error => {
+module.exports = { sharedPage, assertPdf };
+
+if (require.main === module) run().catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

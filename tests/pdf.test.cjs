@@ -94,7 +94,8 @@ test('builds a semantic PDF definition with CJK, blocks, images, layout, and pag
   assert.equal(images[0].width, 22.5);
   assert.equal(images[1].width, 48);
   assert.ok(images.every((image) => !('fit' in image) && image.alignment === 'center'));
-  assert.ok(nodes.some((node) => node.style === 'codeBlock' && node.preserveLeadingSpaces === true));
+  assert.ok(nodes.some((node) => node.style === 'codeBlock' && Array.isArray(node.stack)));
+  assert.equal(definition.styles.codeBlock.preserveLeadingSpaces, true);
   assert.ok(nodes.some((node) => node.style === 'documentTitle'));
 });
 
@@ -292,7 +293,7 @@ test('scales PDF typography and formula dimensions and reduces compact gaps', ()
   assert.ok(inline(compact).width < inline(roomy).width);
   assert.ok(display(compact).margin[3] < display(standard).margin[3]);
   assert.ok(compact.content.find((node) => node.table).margin[3] < standard.content.find((node) => node.table).margin[3]);
-  assert.match(compact.content.find((node) => node.style === 'codeBlock').text, /^ {4}source code/);
+  assert.match(definitionText(compact.content.find((node) => node.style === 'codeBlock').stack[0]), /^ {4}source code/);
 });
 
 test('omits conversation chrome and notices while retaining user content and embedded files', () => {

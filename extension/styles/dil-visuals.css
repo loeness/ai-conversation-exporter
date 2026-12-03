@@ -24,6 +24,7 @@
 .ge-dil-visual .ge-dil-box,
 .ge-dil-visual .ge-dil-col,
 .ge-dil-visual .ge-dil-column,
+.ge-dil-visual .ge-dil-stack,
 .ge-dil-visual .ge-dil-grid-item {
   display: flex;
   flex-direction: column;
@@ -37,6 +38,19 @@
   border: 1px solid #cbd5e1;
   border-radius: 12px;
   background: #fff;
+}
+
+.ge-dil-visual .ge-dil-selected {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.ge-dil-visual .ge-dil-progress {
+  margin-inline: 0;
+}
+
+.ge-dil-visual .ge-dil-p {
+  margin: 0;
 }
 
 .ge-dil-visual .ge-dil-row {

@@ -340,4 +340,6 @@ async function run() {
   }
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { selectRegion, waitForFrames };
+
+if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });

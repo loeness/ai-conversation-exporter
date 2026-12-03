@@ -14,7 +14,15 @@ function exists(relative) {
 const files = [manifest.background.service_worker, manifest.action.default_popup, 'direct-export.html',
   ...Object.values(manifest.icons), ...manifest.content_scripts.flatMap(item => item.js)];
 files.forEach(exists);
-const {bundlesSha256} = JSON.parse(fs.readFileSync(path.join(root, 'vendor/provenance.json')));
+const {bundlesSha256, font, codeFont} = JSON.parse(fs.readFileSync(path.join(root, 'vendor/provenance.json')));
+for (const {name, sha256} of [font, codeFont]) {
+  const relative = 'vendor/fonts/' + name;
+  exists(relative);
+  if (createHash('sha256').update(fs.readFileSync(path.join(root, relative))).digest('hex') !== sha256) {
+    throw new Error('Vendor font checksum mismatch: ' + name);
+  }
+}
+exists('vendor/licenses/DejaVu.txt');
 for (const name of ['libraries.js', 'mermaid.js', 'pdf-engine.js', 'pdf-formulas.js']) {
   const relative = 'vendor/' + name;
   exists(relative);

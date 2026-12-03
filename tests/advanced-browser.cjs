@@ -109,8 +109,8 @@ function assertStaticChart(pdf){
   assert.match(pdf.text,/示例速率/);
   assert.match(pdf.text,/静态曲线之后应保留此段说明 CTMC-PDF-FIXTURE/);
   assert.doesNotMatch(pdf.text,/滑块|当前值不可用|范围：|步长：/,'obsolete slider controls are excluded');
-  assert.doesNotMatch(pdf.text,/输入数据|本地处理|导出文档/,'Mermaid remains excluded from PDF');
-  assert.equal(pdf.images,5,'PDF embeds the original image, three formulas and one static chart');
+  assert.doesNotMatch(pdf.text,/输入数据|本地处理|导出文档/,'Mermaid labels are in the image, not leaked as source text');
+  assert.equal(pdf.images,6,'PDF embeds the original image, three formulas, one chart and one Mermaid diagram');
   assert.equal(pdf.chartCurvePixels.length,1,'PDF embeds one chart-sized raster image');
   assert.ok(pdf.chartCurvePixels[0].every(count=>count>300),'embedded chart must include all three colored curves');
 }

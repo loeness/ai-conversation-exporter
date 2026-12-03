@@ -21,6 +21,11 @@ const chart = '\uE200genui\uE202' + JSON.stringify({ charts_widget_v2: { content
   yAxisMin: 0, yAxisMax: 5,
   data: totals.map((flow, index) => ({ 轮次: index, flow }))
 } } }) + '\uE201';
+const otherCharts = [
+  { type: 'bar', title: 'Scheduling latency', xLabel: 'Algorithm', labels: ['ms'], points: [['FCFS', 84], ['SJF', 42], ['RR', 63], ['MLFQ', 25]] },
+  { type: 'pie', title: 'Allocation share', xLabel: 'Method', labels: ['CPU share'], points: [['A', 3], ['B', 2]] },
+  { type: 'scatter', title: 'Latency samples', xLabel: 'Requests', labels: ['Latency'], points: [[1, 7], [2, 9], [3, 12]] }
+].map(content => '\uE200genui\uE202' + JSON.stringify({ charts_widget_v2: { content } }) + '\uE201').join('\n\n');
 const answer = String.raw`这个例子有 4 个顶点、5 条边。
 
 ## 1. 初始网络
@@ -83,6 +88,71 @@ flowchart LR
   A[MERMAID-START-FIXTURE] --> B[MERMAID-END-FIXTURE]
 ~~~
 
+### Sequence diagram fixture
+
+~~~mermaid
+sequenceDiagram
+  Client->>Server: Sequence request
+  Server-->>Client: Sequence response
+~~~
+
+### Class diagram fixture
+
+~~~mermaid
+classDiagram
+  Exporter <|-- PdfExporter
+  class Exporter {
+    +render()
+  }
+~~~
+
+### State diagram fixture
+
+~~~mermaid
+stateDiagram-v2
+  [*] --> Waiting
+  Waiting --> Complete: Snapshot done
+  Complete --> [*]
+~~~
+
+### Project timeline
+
+~~~mermaid
+gantt
+  title Release schedule
+  dateFormat YYYY-MM-DD
+  todayMarker off
+  section Export
+  Diagram review :review, 2026-10-01, 2d
+  Release build :after review, 3d
+~~~
+
+~~~mermaid
+gantt
+  dateFormat YYYY-MM-DD
+  click review href "https://tracker.example/unsafe"
+  Unsafe fixture :review, 2026-10-01, 2d
+~~~
+
+### Unsupported timeline
+
+~~~mermaid
+timeline
+  title Suppressed timeline
+  2026 : Timeline example
+~~~
+
+${otherCharts}
+
+~~~text
+Process
+    ├── Descriptor 0 → stdin
+    ├── Descriptor 1 → stdout
+    └── Descriptor 3
+        │
+        └── Inode Pointer
+~~~
+
 保留末尾正文。FLOW-PDF-END`;
 
 function conversation() {
@@ -106,7 +176,10 @@ from pypdf import PdfReader
 
 reader = PdfReader(sys.argv[1])
 images = {}
+fonts = set()
 for page in reader.pages:
+    for ref in page['/Resources'].get('/Font', {}).get_object().values():
+        fonts.add(str(ref.get_object().get('/BaseFont', '')))
     for entry in page.images:
         image = entry.image.convert('RGB')
         pixels = image.tobytes()
@@ -122,7 +195,7 @@ for page in reader.pages:
             centers = [(244, 654), (648, 455), (1052, 256), (1456, 156)]
             details['chartMarkers'] = [image.getpixel(center) == (19, 93, 163) for center in centers]
         images[hashlib.sha256(pixels).hexdigest()] = details
-print(json.dumps({'text': '\\n'.join(page.extract_text() or '' for page in reader.pages), 'images': images}, ensure_ascii=False))
+print(json.dumps({'text': '\\n'.join(page.extract_text() or '' for page in reader.pages), 'images': images, 'fonts': list(fonts)}, ensure_ascii=False))
 `;
   return JSON.parse(execFileSync(python, ['-c', inspect, file], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }));
 }
@@ -138,17 +211,21 @@ function assertPdf(pdf) {
   assert.equal(flowImages.length, 1, 'PDF contains one static network frame');
   assert.ok(flowImages.every(image => image.ink > 5000), 'The network snapshots have visible content');
   const chartImages = images.filter(image => image.size.join('x') === '1520x780');
-  assert.equal(chartImages.length, 1, 'PDF contains the chart raster');
-  assert.ok(chartImages[0].curvePixels > 500, 'Chart raster includes the plotted series');
-  assert.deepEqual(chartImages[0].chartMarkers, [true, true, true, true], 'Chart plots all four source values');
+  assert.equal(chartImages.length, 4, 'PDF contains one raster for each supported chart');
+  const line = chartImages.find(image => image.chartMarkers.every(Boolean));
+  assert.ok(line?.curvePixels > 500, 'The line chart plots all four source values');
+  for (const title of ['Scheduling latency', 'Allocation share', 'Latency samples']) assert.ok(body.includes(title.replace(/ /g, '')));
+  assert.match(pdf.text, /├── Descriptor 0 → stdin/);
+  assert.match(pdf.text, /└── Inode Pointer/);
+  assert.ok(pdf.fonts.some(font => /DejaVuSansMono/.test(font)), 'PDF embeds the monospace font used for diagram glyphs');
 }
 
 function assertDiagramsAbsent(pdf) {
-  assert.doesNotMatch(pdf.text, /SVG diagram fixture|Mermaid diagram fixture|SVG-RASTER-FIXTURE|MERMAID-(?:START|END)-FIXTURE/i);
+  assert.doesNotMatch(pdf.text, /(?:SVG|Mermaid|Sequence|Class|State) diagram fixture|Project timeline|SVG-RASTER-FIXTURE|MERMAID-(?:START|END)-FIXTURE/i);
   assert.ok(Object.values(pdf.images).every(image => image.svgPixels === 0));
 }
 
-async function previewPdf(reader, name, previous = '') {
+async function previewPdf(reader, name, previous = '', destination = output) {
   const frame = await reader.waitForFunction(previousUrl => {
     const url = document.querySelector('#pdf-preview-frame')?.src;
     return url?.startsWith('blob:') && url !== previousUrl && !document.querySelector('#pdf-preview-download').disabled && url;
@@ -156,25 +233,28 @@ async function previewPdf(reader, name, previous = '') {
   const url = await frame.jsonValue();
   const pending = reader.waitForEvent('download', { timeout: 60000 });
   await reader.locator('#pdf-preview-download').click();
-  const file = path.join(output, name);
+  const file = path.join(destination, name);
   await (await pending).saveAs(file);
   return { url, pdf: readPdf(file) };
 }
 
-async function quickPdf(chat, worker) {
+async function quickPdf(chat, worker, destination = output, messageCount = 2) {
   const downloads = () => worker.evaluate(() => chrome.downloads.search({}));
   const before = new Set((await downloads()).map(item => item.id));
   await chat.bringToFront();
   await chat.locator('#gpt-exporter-menu-toggle').click();
   await chat.locator('#gpt-exporter-selection-menu [data-preset="all"]').click();
-  await chat.waitForFunction(() => document.querySelector('#gpt-exporter-launcher')?.shadowRoot
-    ?.querySelector('.status')?.textContent.includes('已导出 2 条消息为 PDF'), null, { timeout: 120000 });
+  await chat.waitForFunction(() => !document.querySelector('#gpt-exporter-launcher')?.shadowRoot
+    ?.querySelector('#gpt-exporter-select')?.disabled, null, { timeout: 120000 });
+  const status = await chat.locator('#gpt-exporter-launcher .status').textContent();
+  assert.ok(status.includes(messageCount === null ? '条消息为 PDF' : ('已导出 ' + messageCount + ' 条消息为 PDF')),
+    'Quick export status: ' + status);
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
     for (const item of (await downloads()).filter(item => !before.has(item.id))) {
       assert.notEqual(item.state, 'interrupted', `Quick PDF download was interrupted: ${item.error}`);
       if (item.state === 'complete' && fs.existsSync(item.filename)) {
-        const file = path.join(output, 'flow-quick.pdf');
+        const file = path.join(destination, 'flow-quick.pdf');
         fs.copyFileSync(item.filename, file);
         return readPdf(file);
       }
@@ -222,33 +302,48 @@ async function run() {
     assert.match(await flows.nth(1).locator('img').getAttribute('alt'), /a → b 2\/2/);
     assert.match(await flows.nth(2).locator('img').getAttribute('alt'), /a → b 0\/2/);
     assert.match(await flows.nth(3).locator('img').getAttribute('alt'), /a → b 1\/2/);
-    const chartImage = preview.locator('.ge-data-chart img');
-    await chartImage.waitFor();
+    const chartImages = preview.locator('.ge-data-chart img');
+    await chartImages.first().waitFor();
+    assert.equal(await chartImages.count(), 4);
     await reader.waitForFunction(() => Array.from(document.querySelectorAll('#preview-content :is(.ge-data-chart, [data-ge-static-demo="flow-network"]) img'))
       .every(image => image.complete && image.naturalWidth > 0));
-    assert.match(await chartImage.getAttribute('alt'), new RegExp(series));
-    await preview.locator('svg.ge-mermaid-diagram').waitFor();
+    assert.match(await chartImages.first().getAttribute('alt'), new RegExp(series));
+    const mermaid = preview.locator('svg.ge-mermaid-diagram');
+    await mermaid.first().waitFor();
+    for (const label of ['MERMAID-START-FIXTURE', 'Sequence request', 'PdfExporter', 'Snapshot done', 'Release build']) {
+      const diagramText = mermaid.locator('text').filter({ hasText: label }).first();
+      await diagramText.waitFor();
+      assert.ok((await diagramText.boundingBox()).width > 0, `Diagram label has a visible SVG text box: ${label}`);
+    }
     assert.doesNotMatch(await preview.innerText(), /Synthetic DOM fallback|[\uE200-\uE202]|charts_widget_v2|增广进度|下一轮/);
 
     await reader.locator('[data-format="pdf"]').click();
     const checkbox = reader.locator('#pdf-include-diagrams');
     await checkbox.waitFor();
-    assert.equal(await checkbox.isChecked(), false, 'Standalone diagrams are opt-in');
+    assert.equal(await checkbox.isChecked(), true, 'Standalone diagrams are included by default');
     const initial = await previewPdf(reader, 'flow-default.pdf');
     assertPdf(initial.pdf);
-    assertDiagramsAbsent(initial.pdf);
-    await checkbox.check();
-    const enabled = await previewPdf(reader, 'flow-with-diagrams.pdf', initial.url);
-    assertPdf(enabled.pdf);
-    const added = Object.entries(enabled.pdf.images).filter(([hash]) => !initial.pdf.images[hash]).map(([, image]) => image);
-    assert.equal(added.length, 2, 'Opting in adds the SVG and Mermaid rasters');
+    await checkbox.uncheck();
+    const disabled = await previewPdf(reader, 'flow-without-diagrams.pdf', initial.url);
+    assertPdf(disabled.pdf);
+    assertDiagramsAbsent(disabled.pdf);
+    const added = Object.entries(initial.pdf.images).filter(([hash]) => !disabled.pdf.images[hash]).map(([, image]) => image);
+    assert.equal(added.length, 6, 'Default PDF adds the SVG and five Mermaid rasters');
     assert.equal(added.filter(image => image.svgPixels > 2000).length, 1, 'SVG fixture has its green fill');
-    assert.equal(added.filter(image => image.svgPixels === 0 && image.ink > 500).length, 1, 'Mermaid fixture has visible raster content');
-    assert.doesNotMatch(enabled.pdf.text, /图表不可用|SVG-RASTER-FIXTURE|MERMAID-(?:START|END)-FIXTURE/);
+    assert.equal(added.filter(image => image.svgPixels === 0 && image.ink > 500).length, 5, 'All Mermaid fixtures have visible raster content');
+    assert.doesNotMatch(initial.pdf.text, /SVG-RASTER-FIXTURE|MERMAID-(?:START|END)-FIXTURE|Suppressed timeline|Unsafe fixture|tracker\.example/);
 
     const quick = await quickPdf(chat, worker);
     assertPdf(quick);
-    assertDiagramsAbsent(quick);
+    // Browser font metrics can differ slightly between the visible and offscreen
+    // documents. Require one distinct, nonblank image per diagram near its expected size.
+    const unmatched = Object.values(quick.images);
+    for (const expected of added) {
+      const index = unmatched.findIndex(candidate => candidate.ink > 500 &&
+        expected.size.every((edge, axis) => Math.abs(candidate.size[axis] - edge) <= edge * 0.08));
+      assert.ok(index >= 0, `Quick PDF is missing the diagram near ${expected.size.join('x')}`);
+      unmatched.splice(index, 1);
+    }
     assert.deepEqual(errors, []);
     assert.deepEqual(outbound, []);
     console.log(`Flow reader, PDF preview and quick PDF checks passed. Output: ${output}`);
@@ -257,7 +352,9 @@ async function run() {
   }
 }
 
-run().catch(error => {
+module.exports = { answer, assertPdf, previewPdf, quickPdf };
+
+if (require.main === module) run().catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

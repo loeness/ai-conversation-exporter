@@ -404,10 +404,20 @@
     }
   }
 
+  const PDF_MERMAID_TYPES = new Set(['flowchart', 'graph', 'sequencediagram', 'classdiagram', 'statediagram', 'statediagram-v2', 'gantt']);
+
+  function mermaidSourceType(source) {
+    return /^\s*(?:%%[^\r\n]*\r?\n\s*)*([a-z][\w-]*)/i.exec(source)?.[1]?.toLowerCase();
+  }
+
   function rejectMermaidSource(source) {
     const value = String(source || '');
-    return /^\s*---\s*(?:\r?\n|$)/.test(value) || /%%\s*\{[\s\S]*?\}%%/.test(value) ||
+    return value.length > 30000 || /^\s*---\s*(?:\r?\n|$)/.test(value) || /%%\s*\{/.test(value) ||
       /\bhttps?:\/\/|\bdata:|\burl\s*\(|\bimg\s*:|\bimage\s*:|\bicon\s*:/i.test(value) ||
+      /\b(?:javascript|file|blob):|@import\b|<\/?(?:script|style|iframe|image|img|link|foreignObject)\b/i.test(value) ||
+      // Mermaid inserts diagram styles into the live DOM while it measures SVG.
+      // Exclude CSS escapes and statement delimiters inside styling directives.
+      /\b(?:classDef|linkStyle|style|todayMarker)\s+[^\r\n]*[\\<>{}@()]/i.test(value) ||
       /^\s*click\s+\S/im.test(value) || /\bclick\s+\S+\s+(?:"[^"]*"|'[^']*'|\S+)/i.test(value);
   }
 
@@ -499,7 +509,7 @@
     return () => pending ||= api.loadVendor?.('mermaid');
   }
 
-  async function renderMermaid(target, document, loadMermaid) {
+  async function renderMermaid(target, document, loadMermaid, renderHost) {
     const source = target.textContent || '';
     if (rejectMermaidSource(source)) return false;
     let mermaid = unwrapVendor('mermaid') || root.mermaid;
@@ -511,7 +521,8 @@
     }
     if (!mermaid || typeof mermaid.render !== 'function' || !initializeMermaid(mermaid)) return false;
     try {
-      const result = await mermaid.render(`gpt-exporter-diagram-${idCounter++}`, source);
+      const id = `gpt-exporter-diagram-${idCounter++}`;
+      const result = await (renderHost ? mermaid.render(id, source, renderHost) : mermaid.render(id, source));
       const rawSvg = typeof result === 'string' ? result : result && result.svg;
       const svg = sanitizeSvg(rawSvg, document);
       if (!svg) return false;
@@ -531,7 +542,7 @@
     for (const code of container.querySelectorAll('article[data-role="assistant"] .message-body > pre > code.language-ge-static-visual')) {
       const visual = api.decodeDilVisual?.(code.textContent);
       if (!visual) continue;
-      const scene = api.createDilVisual?.(visual.node, document, { parseSvg: parseDiagramSvg });
+      const scene = api.createDilVisual?.(visual.node, document, { parseSvg: api.parseDiagramSvg });
       code.parentElement.replaceWith(scene || textElement(document, 'p', 'ge-dil-fallback', visual.text || '图形不可用'));
     }
     api.restoreStaticDemos?.(container);
@@ -580,6 +591,7 @@
       }
     }
 
+    await previewAuthoredSvgs(container, document);
     const loadMermaid = mermaidLoader();
     for (const source of Array.from(container.querySelectorAll('pre[data-ge-mermaid="true"]'))) {
       const rendered = await renderMermaid(source, document, loadMermaid);
@@ -767,94 +779,55 @@
   const SVG_OPEN = /^\s*(?:(?:<\?(?:[^?]|\?(?!>))*\?>|<!--(?:[^-]|-(?!->))*-->)\s*)*(?:<!DOCTYPE\s+svg\b|<svg(?=[\s/>]))/i;
   const SVG_CLOSE = /<\/svg\s*>|<svg\b(?:[^>"']|"[^"]*"|'[^']*')*\/\s*>/i;
   const PDF_ASSET_MARKER = /^\[(?:Attachment|Image): [^\r\n]*\]$/;
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  const SVG_DIAGRAM_TAGS = new Set('svg g defs marker rect circle ellipse path line polyline polygon text tspan title desc'.split(' '));
-  const SVG_NUMBER = /[+-]?(?:\d*\.\d+|\d+\.?\d*)(?:e[+-]?\d+)?/gi;
-  const SVG_LENGTH = /^[+-]?(?:\d*\.\d+|\d+\.?\d*)(?:e[+-]?\d+)?(?:px|em|rem|pt|%)?$/i;
-  const SVG_LENGTH_ATTRS = new Set(('x y x1 y1 x2 y2 cx cy r rx ry width height dx dy refX refY markerWidth markerHeight ' +
-    'stroke-width stroke-dashoffset stroke-miterlimit font-size letter-spacing textLength opacity fill-opacity stroke-opacity').split(' '));
-  const SVG_PAINT_ATTRS = new Set(['color', 'fill', 'stroke']);
-  const SVG_ENUM_ATTRS = new Set(('preserveAspectRatio fill-rule clip-rule stroke-linecap stroke-linejoin font-weight font-style text-anchor ' +
-    'dominant-baseline alignment-baseline baseline-shift lengthAdjust markerUnits role aria-hidden vector-effect').split(' '));
-  const PDF_TIMELINE_TITLE = /^(?:timeline|gantt)\b|\b(?:project|implementation|evaluation|research|experiment|alternate|proposed)\s+timeline\b|\bgantt\s+chart\b|时间线|时间轴|甘特图/i;
-  const MAX_DIAGRAM_SOURCE = 200000;
-
-  function boundedSvgNumbers(value, syntax) {
-    const numbers = Array.from(value.matchAll(SVG_NUMBER), ([number]) => Number(number));
-    return syntax.test(value.replace(SVG_NUMBER, '0')) && numbers.every((number) => Number.isFinite(number) && Math.abs(number) <= 1e6);
-  }
-
-  function validDiagramAttribute(element, { name, value }) {
-    if (name === 'xmlns') return element.localName === 'svg' && value === SVG_NS;
-    if (name === 'id') return /^[A-Za-z_][\w.:-]{0,100}$/.test(value);
-    if (SVG_LENGTH_ATTRS.has(name)) return SVG_LENGTH.test(value) && Math.abs(parseFloat(value)) <= 1e6;
-    if (SVG_PAINT_ATTRS.has(name)) return /^(?:#[\da-f]{3,8}|[a-z]{1,24}|rgba?\([\d.,%\s]+\)|hsla?\([\d.,%\s]+\))$/i.test(value);
-    if (SVG_ENUM_ATTRS.has(name)) return /^[\w\s.%+-]{1,80}$/.test(value);
-    if (name === 'font-family') return /^[\w\s,'"-]{1,120}$/.test(value);
-    if (name === 'aria-label') return value.length <= 300;
-    if (name === 'd') return value.length <= 20000 && boundedSvgNumbers(value, /^[0\s,.MmZzLlHhVvCcSsQqTtAa]+$/);
-    if (['viewBox', 'points', 'stroke-dasharray'].includes(name)) {
-      return (name === 'stroke-dasharray' && value === 'none') || (value.length <= 12000 && boundedSvgNumbers(value, /^[0\s,]+$/));
-    }
-    if (name === 'transform') return value.length <= 400 && boundedSvgNumbers(value, /^(?:\s*(?:matrix|translate|scale|rotate|skewX|skewY)\([0\s,]+\)[\s,]*)+$/);
-    if (name === 'orient') return value === 'auto' || value === 'auto-start-reverse' || boundedSvgNumbers(value, /^0(?:deg|rad|grad|turn)?$/);
-    if (['marker-start', 'marker-mid', 'marker-end'].includes(name)) {
-      return !element.closest('marker') && (value === 'none' || /^url\(#[A-Za-z_][\w.:-]{0,100}\)$/.test(value));
-    }
-    return false;
-  }
-
-  function diagramSize(width, height) {
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 ||
-        width / height > 30 || height / width > 30) return null;
-    const scale = Math.min(1, 1600 / width, 2400 / height);
-    return { width: Math.ceil(width * scale), height: Math.ceil(height * scale) };
-  }
-
-  function parseDiagramSvg(source, document) {
-    if (source.length > MAX_DIAGRAM_SOURCE || /<!\s*(?:DOCTYPE|ENTITY)\b/i.test(source)) return null;
-    const Parser = document.defaultView?.DOMParser || root.DOMParser;
-    if (!Parser) return null;
-    const parsed = new Parser().parseFromString(source.trim(), 'image/svg+xml');
-    const svg = parsed.documentElement;
-    if (svg?.localName !== 'svg' || Array.from(parsed.childNodes).some((node) => node.nodeType === 7)) return null;
-    const ids = new Map();
-    const references = [];
-    const pending = [[svg, 0]];
-    let count = 0;
-    while (pending.length) {
-      const [element, depth] = pending.pop();
-      if (++count > 1500 || depth > 64) return null;
-      if (!SVG_DIAGRAM_TAGS.has(element.localName) || element.prefix || element.namespaceURI !== svg.namespaceURI ||
-          (svg.namespaceURI !== null && svg.namespaceURI !== SVG_NS) ||
-          (element !== svg && element.localName === 'svg') ||
-          Array.from(element.childNodes).some((node) => ![1, 3, 8].includes(node.nodeType))) return null;
-      for (const attribute of element.attributes) {
-        if (!validDiagramAttribute(element, attribute)) return null;
-        if (attribute.name === 'id') {
-          if (ids.has(attribute.value)) return null;
-          ids.set(attribute.value, element.localName);
-        }
-        if (attribute.name.startsWith('marker-') && attribute.value.startsWith('url(#')) references.push(attribute.value.slice(5, -1));
-      }
-      for (const child of element.children) pending.push([child, depth + 1]);
-    }
-    if (references.some((id) => ids.get(id) !== 'marker')) return null;
-    const box = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
-    if (box && (box.length !== 4 || !box.every(Number.isFinite) || box[2] <= 0 || box[3] <= 0)) return null;
-    const width = svg.getAttribute('width')?.match(/^\d+(?:\.\d+)?(?:px)?$/) ? parseFloat(svg.getAttribute('width')) : box?.[2];
-    const height = svg.getAttribute('height')?.match(/^\d+(?:\.\d+)?(?:px)?$/) ? parseFloat(svg.getAttribute('height')) : box?.[3];
-    const size = diagramSize(width, height);
-    if (!size) return null;
-    if (!box) svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    svg.setAttribute('xmlns', SVG_NS);
-    return { svg, size, title: svg.getAttribute('aria-label') || svg.querySelector('title')?.textContent.trim() };
-  }
 
   function svgMarkup(text) {
     if (/^\s*</.test(text)) return text;
     return text.replace(/&(?:lt|#0*60|#x0*3c);/gi, '<')
       .replace(/&(?:gt|#0*62|#x0*3e);/gi, '>');
+  }
+
+  async function previewAuthoredSvgs(container, document) {
+    if (!api.parseDiagramSvg) return;
+    const cache = new Map();
+    for (const element of container.querySelectorAll('pre, .message-body > p')) {
+      if (!container.contains(element) || element.closest('[data-ge-math], .katex, .katex-display')) continue;
+      const fenced = element.querySelector(':scope > code.language-svg');
+      let source = svgMarkup(fenced?.textContent ?? element.textContent);
+      if (!fenced && (!SVG_OPEN.test(source) || element.querySelector('img, table, [data-ge-math]'))) continue;
+      const continuation = [];
+      if (!fenced && !element.matches('pre')) {
+        const closing = SVG_CLOSE.exec(source);
+        if (closing && source.slice(closing.index + closing[0].length).trim()) continue;
+        if (!closing) {
+          for (let next = element.nextElementSibling; next?.matches('p, pre') &&
+              /^\s*</.test(svgMarkup(next.textContent)); next = next.nextElementSibling) {
+            const part = svgMarkup(next.textContent);
+            continuation.push(next);
+            source += '\n' + part;
+            if (/<\/svg\s*>\s*$/i.test(part)) break;
+          }
+          if (!/<\/svg\s*>\s*$/i.test(source)) continue;
+        }
+      }
+      const diagram = api.parseDiagramSvg(source, document);
+      if (!diagram) continue; // retain source when it cannot be safely rasterized
+      let data = cache.get(source);
+      if (!data) {
+        data = await svgCanvas(diagram.svg, document, diagram.size);
+        if (data && cache.size < 8) cache.set(source, data);
+      }
+      if (!data || !container.contains(element)) continue;
+      const block = diagramBlock(element, container);
+      const label = diagram.title || diagramHeading(block)?.textContent.trim() || 'SVG diagram';
+      const image = document.createElement('img');
+      image.src = data;
+      image.className = 'ge-authored-svg ge-snapshot-image';
+      image.alt = label.slice(0, 150);
+      image.width = diagram.size.width;
+      image.height = diagram.size.height;
+      block.replaceWith(image);
+      continuation.forEach(paragraph => paragraph.remove());
+    }
   }
 
   function diagramBlock(element, container) {
@@ -891,12 +864,14 @@
     const block = diagramBlock(element, clone);
     const heading = diagramHeading(block);
     const title = heading?.textContent.trim() || '';
-    const mermaidType = type === 'mermaid' && /^\s*(?:%%[^\r\n]*\r?\n\s*)*([a-z]+)/i.exec(source)?.[1]?.toLowerCase();
-    if (jobs && type && !PDF_TIMELINE_TITLE.test(title) && mermaidType !== 'timeline' && mermaidType !== 'gantt') {
+    const mermaidType = type === 'mermaid' && mermaidSourceType(source);
+    if (jobs && type && mermaidType !== 'timeline') {
       const label = type === 'mermaid' ? 'Mermaid diagram' : 'SVG diagram';
       const node = textElement(clone.ownerDocument, 'p', 'ge-diagram-unavailable', `图表不可用（${label}）`);
       block.replaceWith(node);
-      jobs.push({ node, source, type, title: title.slice(0, 150), supported: type === 'svg' || ['flowchart', 'graph'].includes(mermaidType) });
+      if (type === 'svg' || PDF_MERMAID_TYPES.has(mermaidType)) {
+        jobs.push({ node, source, type, title: title.slice(0, 150) });
+      }
     } else {
       removeDiagramBlock(block, heading);
     }
@@ -917,6 +892,12 @@
           list.children.length && Array.from(list.children).every((item) => item.querySelector('a[href]'))) {
         heading.remove();
         list.remove();
+      }
+    }
+    if (!jobs) {
+      for (const image of clone.querySelectorAll('img.ge-authored-svg')) {
+        const block = diagramBlock(image, clone);
+        removeDiagramBlock(block, diagramHeading(block));
       }
     }
     for (const element of clone.querySelectorAll(`${PDF_DIAGRAM}, svg, pre, p`)) {
@@ -1056,30 +1037,134 @@
   }
 
   async function rasterizePdfDiagram(job, document, loadMermaid) {
-    if (!job.supported) return;
     let diagram;
     if (job.type === 'svg') {
-      diagram = parseDiagramSvg(job.source, document);
+      diagram = api.parseDiagramSvg(job.source, document);
     } else {
-      if (job.source.length > 30000) return;
       const scratch = document.createElement('div');
       const source = textElement(document, 'pre', '', job.source);
       scratch.append(source);
-      if (!await renderMermaid(source, document, loadMermaid)) return;
+      // The preview tab and the offscreen export document have different viewport sizes.
+      // Give Mermaid the same measurement surface in both without affecting page layout.
+      const host = document.createElement('div');
+      Object.assign(host.style, {
+        position: 'fixed', left: '-10000px', top: '0', width: '820px',
+        fontFamily: 'Arial, sans-serif', fontSize: '16px', lineHeight: 'normal'
+      });
+      document.body.append(host);
+      try {
+        if (!await renderMermaid(source, document, loadMermaid, host)) return;
+      } finally {
+        host.remove();
+      }
       const svg = scratch.firstElementChild;
       svg.removeAttribute('data-ge-mermaid-source');
       const viewBox = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
-      const size = viewBox?.length === 4 ? diagramSize(viewBox[2], viewBox[3]) : null;
+      const size = viewBox?.length === 4 ? api.diagramSvgSize(viewBox[2], viewBox[3]) : null;
       if (size) diagram = { svg, size };
     }
     if (!diagram) return;
-    if (PDF_TIMELINE_TITLE.test(diagram.title || '')) {
-      job.node.remove();
-      return;
-    }
     const data = await svgCanvas(diagram.svg, document, diagram.size);
     if (data) replaceWithSnapshotImage(job.node, data, job.title || diagram.title?.slice(0, 150) ||
       (job.type === 'svg' ? 'SVG diagram' : 'Mermaid diagram'), diagram.size);
+  }
+
+  // The offscreen extension document does not reliably fire the cloned iframe's
+  // load event used by html2canvas. Project only the safe, already laid-out DIL
+  // scene with the browser's actual bounds; never clone or run source scripts.
+  async function paintOffscreenDil(source, document, size, bounds) {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(2, Math.sqrt(8000000 / (size.width * size.height)));
+    canvas.width = Math.floor(size.width * scale);
+    canvas.height = Math.floor(size.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, size.width, size.height);
+    ctx.translate(-bounds.left, -bounds.top);
+    const view = document.defaultView;
+    const range = document.createRange();
+    let inspected = 0;
+    let characters = 0;
+    async function paint(element) {
+      if (++inspected > 900) throw new Error('visual node limit');
+      const style = view.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      if (style.display === 'none' || style.visibility === 'hidden') return;
+      ctx.save();
+      try {
+        const radius = Math.max(0, Math.min(parseFloat(style.borderTopLeftRadius) || 0, rect.width / 2, rect.height / 2));
+        const shape = () => {
+          ctx.beginPath();
+          ctx.roundRect(rect.left, rect.top, rect.width, rect.height, radius);
+        };
+        if (rect.width && rect.height) {
+          if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+            shape();
+            ctx.fillStyle = style.backgroundColor;
+            ctx.fill();
+          }
+          const border = parseFloat(style.borderTopWidth);
+          if (border && style.borderTopStyle !== 'none') {
+            shape();
+            ctx.strokeStyle = style.borderTopColor;
+            ctx.lineWidth = border;
+            ctx.stroke();
+          }
+          const outline = parseFloat(style.outlineWidth);
+          if (outline && style.outlineStyle !== 'none') {
+            shape();
+            ctx.strokeStyle = style.outlineColor;
+            ctx.lineWidth = outline;
+            ctx.stroke();
+          }
+          if (style.overflowX === 'hidden' || style.overflowY === 'hidden') {
+            shape();
+            ctx.clip();
+          }
+          if (element.localName === 'img') {
+            const url = element.getAttribute('src') || '';
+            if (!isRasterDataUrl(url) && !/^data:image\/svg\+xml[,;]/i.test(url)) return;
+            const image = element.complete && element.naturalWidth ? element :
+              await loadSnapshotImage(url, view.Image);
+            ctx.drawImage(image, rect.left, rect.top, rect.width, rect.height);
+            return;
+          }
+        }
+        for (const child of element.childNodes) {
+          if (child.nodeType === 1) { await paint(child); continue; }
+          if (child.nodeType !== 3 || !child.data.trim()) continue;
+          ctx.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+          ctx.fillStyle = style.color;
+          ctx.textBaseline = 'alphabetic';
+          let offset = 0, line = null;
+          const flush = () => {
+            if (!line) return;
+            const baseline = line.rect.top + line.rect.height / 2 +
+              (ctx.measureText('H').actualBoundingBoxAscent - ctx.measureText('g').actualBoundingBoxDescent) / 2;
+            ctx.fillText(line.text, line.rect.left, baseline);
+            line = null;
+          };
+          for (const character of child.data) {
+            if (++characters > 7000) throw new Error('visual text limit');
+            range.setStart(child, offset);
+            range.setEnd(child, offset + character.length);
+            offset += character.length;
+            const box = range.getBoundingClientRect();
+            if (!box.width || !box.height) continue;
+            if (line && Math.abs(box.top - line.rect.top) > 1) flush();
+            if (!line) line = { rect: box, text: '' };
+            line.text += character;
+          }
+          flush();
+        }
+      } finally {
+        ctx.restore();
+      }
+    }
+    await paint(source);
+    return canvas.toDataURL('image/png');
   }
 
   async function rasterizeDilScene({ source, fallback }, document) {
@@ -1106,6 +1191,11 @@
       const bounds = source.getBoundingClientRect();
       const size = { width: Math.ceil(bounds.width), height: Math.ceil(bounds.height) };
       if (!validCanvasSize(size.width, size.height)) return;
+      if (new URL(document.URL).pathname.endsWith('/direct-export.html')) {
+        const data = await paintOffscreenDil(source, document, size, bounds);
+        if (isRasterDataUrl(data)) replaceWithSnapshotImage(fallback, data, '演示或图表', size);
+        return;
+      }
       if (!unwrapVendor('html2canvas')) await api.loadVendor?.('math');
       const canvasRenderer = unwrapVendor('html2canvas');
       if (typeof canvasRenderer !== 'function') return;
@@ -1115,7 +1205,9 @@
         logging: false, allowTaint: false, imageTimeout: 3000, removeContainer: true,
         ignoreElements: (element) => {
           if (element === document.head || element.contains(source) || source.contains(element)) return false;
-          return !document.head?.contains(element) || !element.matches('style, link[rel="stylesheet"]');
+          // Clone styles and the selected scene, not the other messages and media.
+          if (document.head?.contains(element)) return !element.matches('style, link[rel="stylesheet"]');
+          return true;
         }
       });
       const data = canvas.toDataURL('image/png');
@@ -1125,7 +1217,7 @@
     }
   }
 
-  async function snapshotRichContent(container, { onProgress, purpose, includeDiagrams = false } = {}) {
+  async function snapshotRichContent(container, { onProgress, purpose, includeDiagrams = true } = {}) {
     if (!container || typeof container.cloneNode !== 'function') throw new TypeError('富内容容器无效');
     const pdfDiagrams = purpose === 'pdf' && includeDiagrams === true ? [] : null;
     const dilScenes = [];

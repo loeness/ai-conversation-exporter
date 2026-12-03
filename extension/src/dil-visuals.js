@@ -14,7 +14,8 @@
     'grid-item': 'div', compare: 'div', title: 'div', caption: 'div', text: 'span',
     label: 'span', strong: 'strong', bold: 'strong', italic: 'em', em: 'em', code: 'code',
     blockquote: 'blockquote', spacer: 'span', divider: 'hr', list: 'ul', 'list-item': 'li',
-    table: 'table', 'table-row': 'tr', 'table-cell': 'td', math: 'span', icon: 'span'
+    table: 'table', 'table-row': 'tr', 'table-cell': 'td', math: 'span', icon: 'span',
+    badge: 'span', heading: 'div', stack: 'div', div: 'div', section: 'section', p: 'p', span: 'span'
   }));
   const SVG_TAGS = new Set([
     'svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polygon', 'polyline',
@@ -44,6 +45,10 @@
     'arrow-down': '\u2193', 'arrow-up': '\u2191', 'arrow-left': '\u2190', 'arrow-right': '\u2192',
     check: '\u2713', x: '\u00d7'
   }));
+  const CSS_LENGTH = /^(?:\d{1,4}(?:\.\d{1,3})?|\.\d{1,3})(?:px|%|rem|em|ch|fr)?$/i;
+  const CSS_COLOR = /^(?:[a-z]{1,24}|#[\da-f]{3,8}|(?:rgba?|hsla?)\([\d.,%/ +\-]+\))$/i;
+  const CSS_COLUMNS = /^(?:(?:\d{1,4}(?:\.\d{1,3})?(?:px|%|rem|em|ch|fr)|auto)(?: +|$)){1,8}$/i;
+  const CSS_REPEAT = /^repeat\([1-8],\s*(?:minmax\(0,\s*1fr\)|1fr|minmax\(0px,\s*1fr\))\)$/i;
 
   function number(value) {
     if (typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value)) value = Number(value);
@@ -58,7 +63,11 @@
     if (typeof value !== 'string') return '';
     const name = value.trim().toLowerCase();
     if (/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.test(name)) return name;
-    return COLOR_TOKENS.get(name) || '';
+    return COLOR_TOKENS.get(name) || (CSS_COLOR.test(name) ? name : '');
+  }
+
+  function cssColor(value) {
+    return typeof value === 'string' && CSS_COLOR.test(value.trim()) ? value.trim() : '';
   }
 
   function dimension(value) {
@@ -79,7 +88,7 @@
         const units = number(props[key]);
         if (units !== null) style[key] = clamp(units * 4, 0, 48) + 'px';
       }
-      for (const key of ['width', 'height', 'minWidth', 'minHeight']) {
+      for (const key of ['width', 'height', 'minWidth', 'maxWidth', 'minHeight']) {
         const length = dimension(props[key]);
         if (length) style[key] = length;
       }
@@ -97,7 +106,7 @@
       }
     }
     const foreground = color(props.color);
-    const background = color(props.background);
+    const background = color(props.backgroundColor ?? props.background);
     if (foreground) style.color = foreground;
     if (background) style.backgroundColor = background;
     if (TEXT_SIZES.has(props.size)) style.fontSize = TEXT_SIZES.get(props.size) + 'px';
@@ -105,6 +114,57 @@
     if (props.lineThrough === true) style.textDecoration = 'line-through';
     if (props.align === 'center' || props.align === 'start' || props.align === 'end') {
       if (!row) style.textAlign = props.align;
+    }
+    if (props.selected === true) element.classList.add('ge-dil-selected');
+    const css = props.style;
+    if (!css || typeof css !== 'object') return;
+    for (const key of ['width', 'minWidth', 'maxWidth', 'height', 'minHeight', 'maxHeight', 'fontSize', 'lineHeight', 'flexBasis']) {
+      const value = css[key];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        style[key] = clamp(value, 0, 1200) + (key === 'lineHeight' ? '' : 'px');
+      } else if (typeof value === 'string' && CSS_LENGTH.test(value)) style[key] = value;
+    }
+    for (const key of ['gap', 'padding', 'borderWidth', 'borderRadius']) {
+      const values = typeof css[key] === 'string' ? css[key].trim().split(/\s+/) : [css[key]];
+      if (values.length <= 4 && values.every(value => CSS_LENGTH.test(value))) {
+        style[key] = values.map(value => typeof value === 'number' ? clamp(value, 0, 1200) + 'px' : value).join(' ');
+      }
+    }
+    for (const key of ['color', 'borderColor']) {
+      const paint = cssColor(css[key]);
+      if (paint) style[key] = paint;
+    }
+    const paint = cssColor(css.backgroundColor ?? css.background);
+    if (paint) style.backgroundColor = paint;
+    if (typeof css.border === 'string') {
+      const border = /^(\d{1,2}px) (solid|dashed|dotted) (.+)$/.exec(css.border);
+      if (border && cssColor(border[3])) style.border = [border[1], border[2], cssColor(border[3])].join(' ');
+    }
+    const options = {
+      display: ['block', 'inline-block', 'flex', 'inline-flex', 'grid'],
+      flexDirection: ['row', 'column', 'row-reverse', 'column-reverse'],
+      flexWrap: ['wrap', 'nowrap', 'wrap-reverse'],
+      alignItems: ['start', 'center', 'end', 'flex-start', 'flex-end', 'stretch', 'baseline'],
+      justifyContent: ['start', 'center', 'end', 'flex-start', 'flex-end', 'space-between', 'space-around', 'space-evenly'],
+      textAlign: ['left', 'center', 'right', 'start', 'end'],
+      textDecoration: ['none', 'underline', 'line-through']
+    };
+    for (const [key, allowed] of Object.entries(options)) {
+      if (allowed.includes(css[key])) style[key] = css[key];
+    }
+    for (const key of ['flexGrow', 'flexShrink', 'fontWeight']) {
+      const value = number(css[key]);
+      if (value !== null) style[key] = String(clamp(value, 0, key === 'fontWeight' ? 1000 : 100));
+    }
+    if (WEIGHTS.has(css.fontWeight)) style.fontWeight = String(WEIGHTS.get(css.fontWeight));
+    if (typeof css.flex === 'string' && /^(?:none|auto|\d{1,2}(?:\.\d{1,3})?(?: +\d{1,2} +(?:0|\d{1,3}(?:%|px)))?)$/.test(css.flex)) {
+      style.flex = css.flex;
+    } else if (typeof css.flex === 'number' && Number.isFinite(css.flex)) {
+      style.flex = String(clamp(css.flex, 0, 100));
+    }
+    if (typeof css.gridTemplateColumns === 'string' && css.gridTemplateColumns.length <= 128 &&
+        (CSS_COLUMNS.test(css.gridTemplateColumns) || CSS_REPEAT.test(css.gridTemplateColumns))) {
+      style.gridTemplateColumns = css.gridTemplateColumns;
     }
   }
 
@@ -152,6 +212,7 @@
       }
       const { type, children } = value;
       const props = value.props && typeof value.props === 'object' ? value.props : {};
+      if (props.hidden === true || props.style?.display === 'none') return;
       if (type === 'fragment' || type === 'Fragment' || type === 'pressable') {
         append(parent, children, depth + 1, inSvg);
       } else if (inSvg) {
@@ -159,15 +220,17 @@
       } else if (type === 'svg') {
         const image = svgImage(value, depth);
         if (image) parent.append(image);
-      } else if (type === 'slider') {
+      } else if (['slider', 'progress', 'progress-bar'].includes(type)) {
+        const isSlider = type === 'slider';
         const min = number(props.min) ?? 0;
-        const max = number(props.max) ?? 100;
-        const current = number(props.value);
+        const max = number(props.max) ?? (type === 'progress' ? 1 : 100);
+        const current = number(props.value ?? props.defaultValue);
         const range = max - min;
         if (current === null || range <= 0 || !Number.isFinite(range)) return;
         const progress = clamp((clamp(current, min, max) - min) / range * 100, 0, 100);
         const slider = document.createElement('div');
-        slider.className = 'ge-dil-slider';
+        slider.className = isSlider ? 'ge-dil-slider' : 'ge-dil-slider ge-dil-progress';
+        applyStyle(slider, type, props);
         slider.setAttribute('role', 'img');
         slider.setAttribute('aria-label', [current, min, max].join(' / '));
         const track = document.createElement('div');
@@ -175,11 +238,14 @@
         const fill = document.createElement('div');
         fill.className = 'ge-dil-slider-fill';
         fill.style.width = progress + '%';
-        const thumb = document.createElement('span');
-        thumb.className = 'ge-dil-slider-thumb';
         track.append(fill);
-        slider.append(track, thumb);
-        thumb.style.left = progress + '%';
+        slider.append(track);
+        if (isSlider) {
+          const thumb = document.createElement('span');
+          thumb.className = 'ge-dil-slider-thumb';
+          thumb.style.left = progress + '%';
+          slider.append(thumb);
+        }
         parent.append(slider);
       } else if (HTML_TAGS.has(type)) {
         const tag = type === 'table-cell' && props.header === true ? 'th'
@@ -254,7 +320,7 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'ge-dil-visual';
     append(wrapper, node, 0);
-    if (!wrapper.textContent.trim() && !wrapper.querySelector('img, .ge-dil-slider, .ge-dil-box[style*="background-color"]')) {
+    if (!wrapper.textContent.trim() && !wrapper.querySelector('img, .ge-dil-slider, [style*="background-color"]')) {
       return null;
     }
     if (wrapper.childNodes.length === 1 && wrapper.firstChild.matches?.('.ge-dil-svg-image')) {

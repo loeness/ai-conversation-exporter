@@ -1,6 +1,6 @@
 {
   "name": "gpt-exporter",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "An independent local-first ChatGPT conversation exporter for Chromium",
   "scripts": {
@@ -13,6 +13,7 @@
     "test:flow-diagrams": "node tests/flow-diagrams-browser.cjs",
     "test:comparison-views": "node tests/comparison-views-browser.cjs",
     "test:dil-visuals": "node tests/dil-visuals-browser.cjs",
+    "test:visual-stress": "node tests/visual-stress-browser.cjs",
     "test:visual-capture": "node tests/visual-capture-browser.cjs",
     "test:selection": "node tests/selection-browser.cjs",
     "test:platforms": "node tests/platforms-browser.cjs",

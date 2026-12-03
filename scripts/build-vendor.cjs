@@ -81,6 +81,8 @@ function writeNotice(filename, contents) {
   const bundlesSha256 = Object.fromEntries(bundles.map(([, filename]) => [filename, hash(filename)]));
   fs.writeFileSync(path.join(out,'provenance.json'),JSON.stringify({packages,bundledPackages:notices.map(({notice,...pkg})=>pkg),
     bundleSha256:bundlesSha256['libraries.js'],bundlesSha256,acornSha256:hash('acorn.js'),
-    font:{name:'NotoSansCJKsc-Regular.otf',source:'https://github.com/notofonts/noto-cjk/blob/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf',license:'OFL-1.1',sha256:hash('fonts/NotoSansCJKsc-Regular.otf')}},null,2)+'\n');
+    font:{name:'NotoSansCJKsc-Regular.otf',source:'https://github.com/notofonts/noto-cjk/blob/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf',license:'OFL-1.1',sha256:hash('fonts/NotoSansCJKsc-Regular.otf')},
+    codeFont:{name:'DejaVuSansMono.ttf',version:'2.37',source:'https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37',
+      license:'See licenses/DejaVu.txt',sha256:hash('fonts/DejaVuSansMono.ttf')}},null,2)+'\n');
   console.log('Local vendor bundles and font provenance updated.');
 })();

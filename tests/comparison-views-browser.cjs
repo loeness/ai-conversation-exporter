@@ -199,7 +199,9 @@ async function run() {
   }
 }
 
-run().catch(error => {
+module.exports = { sharedPage, assertPdf };
+
+if (require.main === module) run().catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

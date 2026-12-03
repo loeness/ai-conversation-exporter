@@ -23,10 +23,12 @@
     'list', 'list-item', 'badge', 'heading', 'label'
   ]);
   const JSX_PROPS = new Set(['header', 'color', 'align', 'size', 'weight', 'variant']);
+  const LAYOUT_TYPES = ['box', 'row', 'col', 'column', 'grid', 'grid-item', 'card', 'stack', 'div', 'section'];
   const STATIC_TYPES = new Set([
     ...JSX_TYPES, 'fragment', 'grid', 'grid-item', 'col', 'slider', 'spacer', 'icon',
     'blockquote', 'math', 'svg', 'g', 'path', 'rect', 'ellipse', 'circle', 'line',
-    'polyline', 'polygon', 'defs', 'marker', 'tspan', 'desc'
+    'polyline', 'polygon', 'defs', 'marker', 'tspan', 'desc', ...LAYOUT_TYPES,
+    'span', 'p', 'progress', 'progress-bar'
   ]);
   const STATIC_PROPS = new Set([
     ...JSX_PROPS, 'background', 'border', 'radius', 'padding', 'gap', 'flex', 'wrap',
@@ -35,10 +37,18 @@
     'cx', 'cy', 'r', 'rx', 'ry', 'd', 'points', 'fill', 'fillOpacity', 'stroke',
     'strokeWidth', 'strokeDasharray', 'strokeOpacity', 'opacity', 'fontSize', 'fontWeight',
     'textAnchor', 'transform', 'id', 'refX', 'refY', 'markerWidth', 'markerHeight',
-    'markerUnits', 'orient', 'markerStart', 'markerMid', 'markerEnd'
+    'markerUnits', 'orient', 'markerStart', 'markerMid', 'markerEnd', 'style',
+    'backgroundColor', 'minWidth', 'maxWidth', 'justify', 'hidden', 'selected', 'defaultValue'
   ]);
+  const STYLE_PROPS = [
+    'display', 'flexDirection', 'flexWrap', 'flex', 'flexGrow', 'flexShrink', 'flexBasis',
+    'gridTemplateColumns', 'gap', 'padding', 'width', 'minWidth', 'maxWidth', 'height',
+    'minHeight', 'maxHeight', 'alignItems', 'justifyContent', 'background', 'backgroundColor',
+    'color', 'border', 'borderWidth', 'borderColor', 'borderRadius', 'fontSize', 'fontWeight',
+    'lineHeight', 'textAlign', 'textDecoration'
+  ];
   const OMITTED_TYPES = new Set([
-    'button', 'pressable', 'segmented-control', '__chatgptClientDefinedWidget'
+    'button', 'pressable', 'segmented-control', 'tooltip', '__chatgptClientDefinedWidget'
   ]);
   const UNSUPPORTED = Symbol('unsupported');
   const MISSING = Symbol('missing');
@@ -203,7 +213,7 @@
             bindings.set(name, reference);
           } else if (init?.type === 'Literal' && isScalar(init.value)) {
             bindings.set(name, init.value);
-          } else if (interpreter && directCall(init, '__dilSafe')) {
+          } else if (interpreter && init) {
             try {
               bindings.set(name, interpreter.evaluate(init, bindings));
             } catch {
@@ -221,7 +231,7 @@
         const [initial, settings] = init.arguments;
         if (!interpreter && (initial?.type !== 'Literal' || !isScalar(initial.value))) continue;
         try {
-          let value = interpreter ? literalState(initial, stateBudget) : initial.value;
+          let value = MISSING;
           if (settings?.type === 'ObjectExpression') {
             const key = new Map(objectProperties(settings)).get('key');
             if (key?.type === 'Literal' && typeof key.value === 'string' && isSafeKey(key.value)
@@ -231,6 +241,7 @@
               else if (isScalar(current)) value = current;
             }
           }
+          if (value === MISSING) value = interpreter ? literalState(initial, stateBudget) : initial.value;
           bindings.set(name, value);
           states.set(name, setter);
         } catch (error) {
@@ -343,6 +354,18 @@
         names.forEach((name, index) => inner.set(name, values[index]));
         if (callback.body.type !== 'BlockStatement') return evaluate(callback.body, inner, depth + 1);
         const statements = callback.body.body;
+        if (staticMode) {
+          for (const statement of statements.slice(0, -1)) {
+            check(statement.type === 'VariableDeclaration' && statement.kind === 'const');
+            for (const { id, init } of statement.declarations) {
+              check(id.type === 'Identifier' && !RESERVED.has(id.name) && init);
+              inner.set(id.name, evaluate(init, inner, depth + 1));
+            }
+          }
+          const result = statements.at(-1);
+          check(result?.type === 'ReturnStatement');
+          return evaluate(result.argument, inner, depth + 1);
+        }
         check(statements.length === 1 && statements[0].type === 'ReturnStatement');
         return evaluate(statements[0].argument, inner, depth + 1);
       }
@@ -423,14 +446,17 @@
             if (args[1] && !(args[1].type === 'Literal' && args[1].value === null)) {
               for (const [key, expression] of objectProperties(args[1])) {
                 if (!(staticMode ? STATIC_PROPS : JSX_PROPS).has(key)) continue;
-                const value = read(expression);
-                if (staticMode && key === 'border' && value && typeof value === 'object') {
-                  const border = {};
-                  for (const field of ['size', 'color']) {
+                const value = staticMode && key === 'style' && expression.type === 'ObjectExpression'
+                  ? Object.assign(Object.create(null), Object.fromEntries(objectProperties(expression)
+                    .filter(([field]) => STYLE_PROPS.includes(field)).map(([field, item]) => [field, read(item)])))
+                  : read(expression);
+                if (staticMode && ['border', 'style'].includes(key) && value && typeof value === 'object') {
+                  const fields = {};
+                  for (const field of key === 'style' ? STYLE_PROPS : ['size', 'color']) {
                     const item = dataProperty(value, field);
-                    if (item !== MISSING) border[field] = checkedScalar(item);
+                    if (item !== MISSING) fields[field] = checkedScalar(item);
                   }
-                  props.border = border;
+                  props[key] = fields;
                 } else {
                   props[key] = checkedScalar(value);
                 }
@@ -441,14 +467,19 @@
             if (staticMode) {
               for (const value of Object.values(props)) {
                 if (typeof value === 'string') size.text += value.length;
-                if (typeof value?.color === 'string') size.text += value.color.length;
-                if (typeof value?.size === 'string') size.text += value.size.length;
+                if (value && typeof value === 'object') {
+                  for (const item of Object.values(value)) {
+                    if (typeof item === 'string') size.text += item.length;
+                  }
+                }
               }
               check(size.text <= MAX_OUTPUT_TEXT);
               outputText -= size.text;
               check(outputText >= 0);
             }
-            for (const child of args.slice(2)) appendChild(children, read(child), size);
+            if (!staticMode || (props.hidden !== true && props.style?.display !== 'none')) {
+              for (const child of args.slice(2)) appendChild(children, read(child), size);
+            }
             const component = { type, props, children };
             nodes.set(component, size);
             return component;
@@ -648,7 +679,7 @@
       const returns = statements.filter(statement => statement.type === 'ReturnStatement');
       const wrapper = returns.length === 1 ? returns[0].argument : null;
       const fragment = isFragment(wrapper);
-      if (!fragment && !['svg', 'grid', 'card'].includes(jsxType(wrapper))) return result;
+      if (!fragment && !['svg', 'slider', 'progress', 'progress-bar', ...LAYOUT_TYPES].includes(jsxType(wrapper))) return result;
       const evalBudget = {
         remaining: MAX_TOTAL_EVAL_STEPS, nodes: MAX_STATIC_OUTPUT_NODES, text: MAX_STATIC_OUTPUT_TEXT
       };

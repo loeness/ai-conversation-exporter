@@ -4,7 +4,14 @@
   const api = root.GptExporter || (root.GptExporter = {});
   const FONT_FILE = 'NotoSansCJKsc-Regular.otf';
   const FONT_FAMILY = 'GptExporterNotoSansCJKsc';
-  const FONT_PATH = `vendor/fonts/${FONT_FILE}`;
+  const CODE_FONT_FILE = 'DejaVuSansMono.ttf';
+  const CODE_FONT_FAMILY = 'GptExporterDejaVuSansMono';
+  const CODE_CELL_EM = 1233 / 2048;
+  const CODE_FONT_LINE_EM = (1901 + 483) / 2048;
+  const DIAGRAM_LINE_HEIGHT = (1921 + 512) / (1901 + 483);
+  const CODE_FALLBACK_FONT_FEATURES = { fwid: true, kern: false, liga: false, clig: false, calt: false };
+  const CODE_FONT_FEATURES = { kern: false, liga: false, clig: false, calt: false };
+  const CODE_MONO_CHARACTERS = /^[\x20-\x7e\u00a0-\u017f\u2190-\u21ff\u2500-\u25ff]/u;
   const PAGE_WIDTH = { A4: 595.28, LETTER: 612 };
   const PAGE_HEIGHT = { A4: 841.89, LETTER: 792 };
   const MARGINS = [48, 46, 48, 46];
@@ -151,15 +158,48 @@
     });
   }
 
-  function breakLongCodeLines(value) {
-    return cleanText(value).split('\n').map((line) => {
-      // Hard breaks keep very long unspaced source lines within the printable page
-      // while leaving every source character searchable in extracted text.
-      const pieces = [];
-      const characters = Array.from(line);
-      for (let offset = 0; offset < characters.length; offset += 56) pieces.push(characters.slice(offset, offset + 56).join(''));
-      return pieces.join('\n');
-    }).join('\n');
+  function codeSource(node) {
+    if (!node.querySelector('br')) return cleanText(node.textContent);
+    const copy = node.cloneNode(true);
+    for (const lineBreak of copy.querySelectorAll('br')) lineBreak.replaceWith('\n');
+    return cleanText(copy.textContent);
+  }
+
+  function codeLines(source, maxWidth, fontSize, lineHeight) {
+    const maxCells = Math.max(2, Math.floor(maxWidth / (fontSize * CODE_CELL_EM)));
+    const fallbackSize = fontSize * CODE_CELL_EM * 2;
+    const fallbackStyle = {
+      font: FONT_FAMILY,
+      fontSize: fallbackSize,
+      fontFeatures: CODE_FALLBACK_FONT_FEATURES,
+      lineHeight: lineHeight * CODE_FONT_LINE_EM / (1.448 * CODE_CELL_EM * 2)
+    };
+    const lines = [];
+    for (const logicalLine of source.split('\n')) {
+      let sourceColumn = 0;
+      let column = 0;
+      let runs = [];
+      const flush = () => {
+        const text = runs.length ? runs.map(({ value, mono }) => mono ? value : { text: value, ...fallbackStyle }) : ' ';
+        lines.push({ text, lineHeight });
+        column = 0;
+        runs = [];
+      };
+      for (const character of logicalLine.match(/\P{M}\p{M}*|\p{M}+/gu) || []) {
+        const tab = character === '\t';
+        const mono = tab || CODE_MONO_CHARACTERS.test(character);
+        const cells = tab ? 4 - sourceColumn % 4 : mono ? 1 : 2;
+        if (column && column + cells > maxCells) flush();
+        const value = tab ? ' '.repeat(cells) : character;
+        const run = runs[runs.length - 1];
+        if (run && run.mono === mono) run.value += value;
+        else runs.push({ value, mono });
+        column += cells;
+        sourceColumn += cells;
+      }
+      flush();
+    }
+    return lines;
   }
 
   function directRows(table) {
@@ -740,6 +780,7 @@
     };
     const content = [];
     let renderedArticleCount = 0;
+    let hasCodeBlocks = false;
     const articleElements = Array.from(container.querySelectorAll ? container.querySelectorAll('article') : []);
     const articleIds = new Set(articleElements.map((article) => article.getAttribute('data-message-id')).filter(Boolean));
     const userIds = new Set(selectedMessages.filter((message) => message?.role === 'user').map((message) => String(message.id)));
@@ -820,7 +861,12 @@
       }
       if (node.classList.contains('ge-dil-grid-print') && node.parentElement?.classList.contains('ge-dil-visual')) {
         const panels = Array.from(node.children);
+        // Short cards should move together to the next page instead of separating
+        // their labels from their values; longer or richer cards can still flow.
+        const keepTogether = panels.every(panel => panel.textContent.length <= 240 &&
+          panel.querySelectorAll('p, li, br').length <= 8 && !panel.querySelector('img, table, pre'));
         if (panels.length >= 2 && panels.length <= 3) return [{
+          ...(keepTogether ? { unbreakable: true } : {}),
           columns: panels.map((panel) => ({
             width: '*',
             table: {
@@ -893,9 +939,13 @@
         return paragraphBlocks(node, width, maxHeight, imageInfo, imageName, typography, photoRenderer(context));
       }
       if (tag === 'pre') {
-        const source = node.querySelector && node.querySelector('code') ? node.querySelector('code') : node;
-        const code = breakLongCodeLines(textOf(source));
-        return code ? [{ text: code, style: 'codeBlock', margin: margin(12, 4, 0, 9), preserveLeadingSpaces: true }] : [];
+        const code = codeSource(node.querySelector('code') || node);
+        if (!code) return [];
+        hasCodeBlocks = true;
+        const codeMargin = margin(12, 4, 0, 9);
+        const maxWidth = width - codeMargin[0] - context.listDepth * 24;
+        const lineHeight = /[\u2500-\u257f]/u.test(code) ? DIAGRAM_LINE_HEIGHT : density.codeLineHeight;
+        return [{ stack: codeLines(code, maxWidth, fontSize - 1.5, lineHeight), style: 'codeBlock', margin: codeMargin }];
       }
       if (tag === 'ul' || tag === 'ol') {
         const items = Array.from(node.children || []).filter((child) => String(child.localName || '').toLowerCase() === 'li');
@@ -1040,7 +1090,16 @@
         heading4: { fontSize: fontSize + 2, bold: true },
         heading5: { fontSize: fontSize + 1, bold: true },
         heading6: { fontSize, bold: true },
-        codeBlock: { font: FONT_FAMILY, fontSize: fontSize - 1.5, color: '#39423e', fillColor: '#f2f4f1', lineHeight: density.codeLineHeight },
+        codeBlock: {
+          font: hasCodeBlocks ? CODE_FONT_FAMILY : FONT_FAMILY,
+          fontSize: fontSize - 1.5,
+          color: '#39423e',
+          lineHeight: density.codeLineHeight,
+          fontFeatures: CODE_FONT_FEATURES,
+          noWrap: true,
+          preserveLeadingSpaces: true,
+          preserveTrailingSpaces: true
+        },
         quote: { color: '#56665e', italics: true },
         warning: { fontSize: 8.5, color: '#665f45' },
         attachment: { fontSize: 9, bold: true, color: '#314b40' },
@@ -1134,19 +1193,20 @@
     for (const original of conversions.keys()) imageCache.delete(original);
   }
 
-  function getLocalFontUrl() {
+  function getLocalFontUrl(file) {
+    const fontPath = `vendor/fonts/${file}`;
     try {
       if (root.chrome && root.chrome.runtime && typeof root.chrome.runtime.getURL === 'function') {
-        return root.chrome.runtime.getURL(FONT_PATH);
+        return root.chrome.runtime.getURL(fontPath);
       }
     } catch (_) { /* Fall through to the extension page's own directory. */ }
     const base = root.document && root.document.baseURI || root.location && root.location.href;
     if (base) {
-      const url = new URL(FONT_PATH, base);
+      const url = new URL(fontPath, base);
       if (url.origin !== new URL(base).origin) throw new Error('PDF 字体路径必须来自扩展本地资源。');
       return url.href;
     }
-    return FONT_PATH;
+    return fontPath;
   }
 
   function bytesToBase64(bytes) {
@@ -1159,40 +1219,41 @@
   }
 
   const fontRegistration = new WeakMap();
-  async function ensureFont(pdfMake) {
-    if (fontRegistration.has(pdfMake)) return fontRegistration.get(pdfMake);
+  const codeFontRegistration = new WeakMap();
+  async function ensureFont(pdfMake, file = FONT_FILE, family = FONT_FAMILY, registration = fontRegistration) {
+    if (registration.has(pdfMake)) return registration.get(pdfMake);
     const loading = (async () => {
       if (typeof root.fetch !== 'function') throw new Error('无法读取本地 PDF 字体：当前环境不支持 fetch。');
       let response;
       try {
-        response = await root.fetch(getLocalFontUrl(), { credentials: 'same-origin', cache: 'force-cache' });
+        response = await root.fetch(getLocalFontUrl(file), { credentials: 'same-origin', cache: 'force-cache' });
       } catch (_) {
-        throw new Error('无法读取本地 NotoSansCJK 字体文件。请重新安装扩展后重试。');
+        throw new Error(`无法读取本地 PDF 字体 ${file}。请重新安装扩展后重试。`);
       }
       if (!response || !response.ok || typeof response.arrayBuffer !== 'function') {
-        throw new Error('本地 NotoSansCJK 字体文件不可用，PDF 未生成。');
+        throw new Error(`本地 PDF 字体 ${file} 不可用，PDF 未生成。`);
       }
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (!bytes.length) throw new Error('本地 NotoSansCJK 字体文件为空，PDF 未生成。');
+      if (!bytes.length) throw new Error(`本地 PDF 字体 ${file} 为空，PDF 未生成。`);
       const vfs = Object.assign({}, pdfMake.vfs || {});
       if (typeof pdfMake.addVirtualFileSystem === 'function') {
         // pdfmake passes the data to Buffer, which copies typed arrays without decoding them.
-        vfs[FONT_FILE] = { data: bytes, encoding: 'base64' };
+        vfs[file] = { data: bytes, encoding: 'base64' };
         pdfMake.addVirtualFileSystem(vfs);
       } else {
         if (typeof root.btoa !== 'function') throw new Error('当前环境无法将本地 PDF 字体注册到虚拟文件系统。');
-        vfs[FONT_FILE] = bytesToBase64(bytes);
+        vfs[file] = bytesToBase64(bytes);
         pdfMake.vfs = vfs;
       }
       const fonts = {
-        [FONT_FAMILY]: { normal: FONT_FILE, bold: FONT_FILE, italics: FONT_FILE, bolditalics: FONT_FILE }
+        [family]: { normal: file, bold: file, italics: file, bolditalics: file }
       };
       if (typeof pdfMake.addFonts === 'function') pdfMake.addFonts(fonts);
       else pdfMake.fonts = Object.assign({}, pdfMake.fonts || {}, fonts);
     })();
-    fontRegistration.set(pdfMake, loading);
+    registration.set(pdfMake, loading);
     try { await loading; }
-    catch (error) { fontRegistration.delete(pdfMake); throw error; }
+    catch (error) { registration.delete(pdfMake); throw error; }
   }
 
   async function getPdfMake() {
@@ -1220,6 +1281,9 @@
     const definition = buildPdfDefinition(settings, imageCache, true);
     imageCache.clear();
     await ensureFont(pdfMake);
+    if (definition.styles.codeBlock.font === CODE_FONT_FAMILY) {
+      await ensureFont(pdfMake, CODE_FONT_FILE, CODE_FONT_FAMILY, codeFontRegistration);
+    }
     let pdf;
     try { pdf = pdfMake.createPdf(definition); }
     catch (error) { throw new Error(`PDF 文档构建失败：${error && error.message ? error.message : '未知错误'}`); }

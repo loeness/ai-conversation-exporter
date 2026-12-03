@@ -35,6 +35,7 @@ global.GptExporterVendors = {
   html2canvas: async () => ({ toDataURL: () => 'data:image/png;base64,iVBORw==' })
 };
 require('../extension/src/exporters.js');
+require('../extension/src/diagram-svg.js');
 require('../extension/src/rich-content.js');
 
 const imageData = 'data:image/png;base64,iVBORw==';
@@ -436,7 +437,7 @@ test('PDF snapshots omit generated diagrams, citations, and export metadata whil
   assert.ok(container.querySelector('.katex svg'));
   assert.ok(container.querySelector('.ge-mermaid-diagram'));
 
-  const snapshot = await api.snapshotRichContent(container, { purpose: 'pdf' });
+  const snapshot = await api.snapshotRichContent(container, { purpose: 'pdf', includeDiagrams: false });
   assert.doesNotMatch(snapshot.textContent, /项目时间线|Alternate timeline|Escaped diagram|Mermaid diagram|Vector diagram|markers|Source list entry|Citation chip|Reasoning data|Tool data|Source widget|Export warning|Export header title|Branch note|Attachment notice|\uE200|<svg/i);
   assert.match(snapshot.textContent, /User question/);
   assert.doesNotMatch(snapshot.textContent, /notes\.txt|preview\.png/);
@@ -461,7 +462,7 @@ test('PDF snapshots omit generated diagrams, citations, and export metadata whil
   assert.ok(container.querySelector('.ge-mermaid-diagram'));
 });
 
-test('opt-in PDF diagrams rasterize proof SVG and Mermaid and omit timelines and unsafe source', async () => {
+test('default PDF rasterizes authored SVG and supported Mermaid and omits raw timelines and unsafe source', async () => {
   const { window } = dom;
   const api = global.GptExporter;
   const proof = '<svg viewBox="0 0 340 135" width="100%" xmlns="http://www.w3.org/2000/svg">' +
@@ -490,10 +491,11 @@ test('opt-in PDF diagrams rasterize proof SVG and Mermaid and omit timelines and
     '### Raw proof diagram', raw,
     '### Dependency flowchart', fenced('mermaid', '%% Comment before the graph\ngraph LR\n A-->B'),
     '### Project timeline', fenced('svg', proof),
-    fenced('svg', '<svg viewBox="0 0 10 10"><title>Timeline of the project</title></svg>'),
+    fenced('svg', '<svg viewBox="0 0 40 20"><title>Plot timeline</title><text x="1" y="15">Plot label</text></svg>'),
     fenced('mermaid', '%% Comment before the timeline\ntimeline\n  title Project milestones'),
     fenced('mermaid', 'gantt\n  title Project schedule'),
     fenced('mermaid', 'sequenceDiagram\n  Alice->>Bob: Hi'),
+    fenced('mermaid', 'flowchart LR\n  classDef unsafe fill:red} @import "//tracker.example/sheet";\n  A-->B'),
     ...unsafe,
     'The proof conclusion remains.'
   ].join('\n\n') }] };
@@ -525,25 +527,32 @@ test('opt-in PDF diagrams rasterize proof SVG and Mermaid and omit timelines and
   };
   window.HTMLCanvasElement.prototype.toDataURL = () => imageData;
   try {
-    const defaultPdf = await api.snapshotRichContent(container, { purpose: 'pdf' });
+    const disabledPdf = await api.snapshotRichContent(container, { purpose: 'pdf', includeDiagrams: false });
     assert.equal(blobs.length, 0);
-    assert.doesNotMatch(defaultPdf.textContent, /<svg|Raw proof diagram|Dependency flowchart|Project timeline|A-->B|图表不可用/);
+    assert.doesNotMatch(disabledPdf.textContent, /<svg|Raw proof diagram|Dependency flowchart|Project timeline|A-->B|图表不可用/);
 
-    const pdf = await api.snapshotRichContent(container, { purpose: 'pdf', includeDiagrams: true });
+    const pdf = await api.snapshotRichContent(container, { purpose: 'pdf' });
     const images = Array.from(pdf.querySelectorAll('img'), (image) => [image.alt, image.width, image.height, image.src]);
     assert.deepEqual(images, [
       ['性质一：所有 A → B 的边都必须饱和', 340, 135, imageData],
       ['Raw proof diagram', 60, 40, imageData],
-      ['Dependency flowchart', 20, 10, imageData]
+      ['Dependency flowchart', 20, 10, imageData],
+      ['Project timeline', 340, 135, imageData],
+      ['Plot timeline', 40, 20, imageData],
+      ['Mermaid diagram', 20, 10, imageData],
+      ['Mermaid diagram', 20, 10, imageData]
     ]);
-    assert.deepEqual(dimensions, [[680, 270, 680, 270], [120, 80, 120, 80], [40, 20, 40, 20]]);
+    assert.deepEqual(dimensions, [
+      [680, 270, 680, 270], [120, 80, 120, 80], [40, 20, 40, 20], [680, 270, 680, 270],
+      [80, 40, 80, 40], [40, 20, 40, 20], [40, 20, 40, 20]
+    ]);
     assert.equal(pdf.querySelectorAll('svg, pre, code, script, object, iframe').length, 0);
     assert.match(pdf.textContent, /性质一：所有 A → B 的边都必须饱和/);
     assert.match(pdf.textContent, /The proof conclusion remains\./);
     assert.match(pdf.textContent, /图表不可用（Mermaid diagram）/);
     assert.equal((pdf.textContent.match(/图表不可用（SVG diagram）/g) || []).length, unsafe.length);
-    assert.doesNotMatch(pdf.innerHTML, /tracker\.example|timeline|gantt|javascript:|SVG source|Injected entity|data-ge-mermaid-source|A--&gt;B/);
-    assert.equal(blobs.length, 3);
+    assert.doesNotMatch(pdf.innerHTML, /tracker\.example|Project milestones|gantt|javascript:|SVG source|Injected entity|data-ge-mermaid-source|A--&gt;B/);
+    assert.equal(blobs.length, 7);
     const [proofBlob, rawBlob, flowBlob] = await Promise.all(blobs.map((blob) => blob.text()));
     assert.match(proofBlob, /marker-end="url\(#sat14\)"/);
     assert.match(proofBlob, /fill="currentColor"/);
