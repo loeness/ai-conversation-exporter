@@ -39,6 +39,32 @@ const translate = (lang, key) => lang === 'zh-CN' ? key : require('../../extensi
     const launcher = chat.locator('#gpt-exporter-select');
     const popup = await browser.newPage();
     await popup.goto(base + 'popup.html');
+    const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
+    assert.deepEqual(manifest.action.default_icon, manifest.icons, 'toolbar and browser management use the same PNGs');
+    const popupMark = popup.locator('img.brand-mark');
+    await popupMark.evaluate(img => img.decode());
+    assert.equal(await popupMark.getAttribute('src'), 'icons/brand.svg');
+    assert.equal(await popup.locator('link[rel="icon"]').getAttribute('href'), 'icons/brand.svg');
+    for (const [size, asset] of Object.entries(manifest.icons)) {
+      assert.ok(await popup.evaluate(async ({size, asset}) => {
+        const png = new Image(), svg = new Image();
+        png.src = asset;
+        const source = await (await fetch('icons/brand.svg')).text();
+        svg.src = 'data:image/svg+xml;base64,' + btoa(source);
+        await Promise.all([png.decode(), svg.decode()]);
+        if (png.naturalWidth !== size || png.naturalHeight !== size) return false;
+        const pixels = image => {
+          const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+          const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0, size, size);
+          return ctx.getImageData(0, 0, size, size).data;
+        };
+        const expected = pixels(svg), actual = pixels(png);
+        // Allow minor rasterization differences between Chromium builds.
+        const premultiplied = (data, i) => i % 4 === 3 ? data[i] : data[i] * data[i - i % 4 + 3] / 255;
+        const error = actual.reduce((sum, _, i) => sum + Math.abs(premultiplied(actual, i) - premultiplied(expected, i)), 0) / actual.length;
+        return error < 5 && actual[3] === 0;
+      }, {size: Number(size), asset}), size + 'px icon must match the popup and reader brand');
+    }
     const select = popup.locator('#interface-language');
     await popup.waitForFunction(() => document.querySelector('#interface-language').options.length === 9 &&
       !document.querySelector('#interface-language').disabled);
@@ -51,6 +77,15 @@ const translate = (lang, key) => lang === 'zh-CN' ? key : require('../../extensi
     await launcher.click();
     const reader = await opened;
     await reader.locator('#message-list input').first().waitFor();
+    const mark = reader.locator('img.brand-mark');
+    await mark.evaluate(img => img.decode());
+    assert.equal(await mark.getAttribute('alt'), '');
+    assert.equal(await reader.locator('link[rel="icon"]').getAttribute('href'), await mark.getAttribute('src'));
+    assert.equal((await mark.boundingBox()).width, 35);
+    const desktopSize = reader.viewportSize();
+    await reader.setViewportSize({width: 412, height: 800});
+    assert.equal((await mark.boundingBox()).width, 31);
+    await reader.setViewportSize(desktopSize);
     await reader.locator('#message-list input').last().uncheck();
 
     for (const lang of [...languages.slice(1), 'en']) {

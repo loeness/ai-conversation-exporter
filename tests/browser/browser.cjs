@@ -56,7 +56,9 @@ const fixture = `<!doctype html><html><head><meta charset="utf-8"><title>浏览�
     assert.match(await popup.locator('.supported-platforms').innerText(), /支持 ChatGPT/);
     assert.equal(await popup.locator('.settings').isVisible(), true, 'export settings remain visible in the popup');
     assert.equal(await popup.locator('#setting-show-toolbar').isVisible(), true, 'toolbar visibility setting remains visible');
-    for (const selector of ['header', 'h1', '.formats', '.hint', 'footer']) {
+    assert.equal(await popup.locator('header.popup-brand h1').innerText(), 'AI 对话导出器');
+    assert.equal(await popup.locator('header.popup-brand img').isVisible(), true, 'popup shows only the compact brand above settings');
+    for (const selector of ['header:not(.popup-brand)', 'h1:not(.popup-brand h1)', '.formats', '.hint', 'footer']) {
       assert.equal(await popup.locator(selector).count(), 0, 'popup does not show the old introduction area: ' + selector);
     }
     await popup.screenshot({path: path.join(output, 'popup-settings.png'), fullPage: true});

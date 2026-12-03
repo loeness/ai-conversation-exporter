@@ -2,6 +2,9 @@
 * { box-sizing: border-box; }
 body { width: 350px; max-height: 600px; margin: 0; overflow-y: auto; }
 main { padding: 16px 18px 18px; }
+.popup-brand { display: flex; gap: 9px; align-items: center; margin: 0 0 10px; }
+.popup-brand img { display: block; flex: none; }
+.popup-brand h1 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 700; }
 p { margin: 0; color: #66786c; font-size: 12px; line-height: 1.65; }
 .supported-platforms { margin: 0 0 12px; }
 .settings { padding: 0 12px; border: 1px solid #dce6dc; border-radius: 9px; background: #fff; }
