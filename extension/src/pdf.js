@@ -818,6 +818,26 @@
         const source = imageInfo(node.getAttribute('src'));
         return [photoRenderer(context)?.(node, source) || renderImage(node, width, maxHeight, source, imageName, typography)];
       }
+      if (node.classList.contains('ge-dil-grid-print') && node.parentElement?.classList.contains('ge-dil-visual')) {
+        const panels = Array.from(node.children);
+        if (panels.length >= 2 && panels.length <= 3) return [{
+          columns: panels.map((panel) => ({
+            width: '*',
+            table: {
+              widths: ['*'],
+              body: [[{
+                stack: renderFlowChildren(panel, context).map((block) => block.style === 'paragraph'
+                  ? { ...block, margin: margin(0, 0, 0, 2) } : block),
+                margin: margin(7, 6, 7, 4),
+                fillColor: '#f6f8f7'
+              }]]
+            },
+            layout: { hLineColor: () => '#d9e3de', vLineColor: () => '#d9e3de' }
+          })),
+          columnGap: 9,
+          margin: margin(0, 2, 0, 6)
+        }];
+      }
 
       if (tag === 'header') {
         if (!includeMetadata && !conversationOnly) return [];

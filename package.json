@@ -12,6 +12,7 @@
     "test:math-export": "node tests/math-export-browser.cjs",
     "test:flow-diagrams": "node tests/flow-diagrams-browser.cjs",
     "test:comparison-views": "node tests/comparison-views-browser.cjs",
+    "test:dil-visuals": "node tests/dil-visuals-browser.cjs",
     "test:visual-capture": "node tests/visual-capture-browser.cjs",
     "test:selection": "node tests/selection-browser.cjs",
     "test:platforms": "node tests/platforms-browser.cjs",

@@ -28,12 +28,15 @@
   ]);
   const EXCLUDED_CONTENT = [
     '[data-citation]', '[data-citation-id]', '[data-annotation-type="citation" i]',
+    '[data-testid="content-reference" i]', '[data-testid="reference-badge" i]', '.citation-chip', '.source-section',
     '[data-testid*="citation" i]', '[data-testid*="sources" i]',
     '[data-testid*="analysis" i]', '[data-testid*="reasoning" i]',
     '[data-testid*="thinking" i]', '[data-testid*="thought" i]',
-    '[data-testid*="tool-call" i]', '[data-testid*="tool_call" i]',
+    '[data-testid*="tool-call" i]', '[data-testid*="tool_call" i]', '[data-testid*="tool-result" i]',
     '[data-message-channel="analysis" i]', '[data-channel="analysis" i]',
-    '[data-message-type="analysis" i]'
+    '[data-message-type="analysis" i]', '[data-message-type="thoughts" i]',
+    '[data-message-type="tool" i]', '[data-message-type="tool_result" i]', '[data-message-author-role="tool" i]',
+    '[data-message-author-role="function" i]', '[data-message-author-role="tool_call" i]'
   ].join(',');
   const SAFE_RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
   const BLOCKED_DOWNLOAD_TYPES = new Set([
@@ -118,7 +121,7 @@
     } catch (_) { return false; }
   }
 
-  function sanitizeWithDom(html, Parser) {
+  function sanitizeWithDom(html, Parser, role) {
     // Strip resource-bearing elements before parsing: even an inert HTML document
     // may fetch images, frames, media, or stylesheets while it is being built.
     const source = prepareHtmlForParsing(html);
@@ -129,7 +132,11 @@
       // Keep a safe sanitized result if an older parser rejects an attribute selector.
     }
     const render = (node) => {
-      if (node.nodeType === 3) return escapeHtml(node.nodeValue || '');
+      if (node.nodeType === 3) {
+        const value = node.nodeValue || '';
+        const messageRole = role || node.parentElement?.closest('article[data-role]')?.getAttribute('data-role');
+        return escapeHtml(messageRole && typeof api.stripCitationTokens === 'function' ? api.stripCitationTokens(value, messageRole) : value);
+      }
       if (node.nodeType !== 1) return '';
 
       const tag = node.localName.toLowerCase();
@@ -195,18 +202,18 @@
     return Array.from(doc.body.childNodes, render).join('');
   }
 
-  function sanitizeHtml(html) {
+  function sanitizeHtml(html, role) {
     const Parser = root.DOMParser || (root.document && root.document.defaultView && root.document.defaultView.DOMParser);
     // Without a standards parser, prefer escaped text over attempting an unsafe HTML rewrite.
     if (!Parser) return escapeHtml(html || '');
-    return sanitizeWithDom(html, Parser);
+    return sanitizeWithDom(html, Parser, role);
   }
 
   function messageBody(message, format) {
     const value = format === 'markdown'
       ? (message.markdown || message.text || '')
       : (message.text || message.markdown || '');
-    return String(value).trim();
+    return String(message.role === 'assistant' ? (api.portableDilMarkdown?.(String(value)) ?? value) : value).trim();
   }
 
   function formatTimestamp(value, settings) {
@@ -401,7 +408,7 @@
         const generated = typeof api.richBodyHtml === 'function'
           ? api.richBodyHtml(message)
           : (message.html || escapeHtml(messageBody(message, 'text')).replace(/\n/g, '<br>'));
-        const body = sanitizeHtml(generated);
+        const body = sanitizeHtml(generated, message.role);
         const branches = branchLabels.get(message.id) || [];
         const notice = branches.length ? `<p class="branch-affiliations"><small>所属分支：${branches.map(escapeHtml).join('、')}</small></p>` : '';
         const timestamp = settings.includeMessageTimestamp ? messageTimestamp(message, settings) : '';
@@ -429,6 +436,7 @@
       'code{padding:.1em .32em;border-radius:4px;background:#eef1ec;color:#43564d;font: .88em ui-monospace,monospace} pre code{padding:0;background:transparent}',
       'a{color:#52786a;text-decoration:underline;text-underline-offset:2px} table{width:100%;margin:1em 0;border-collapse:collapse;font-size:.92em}',
       'th,td{padding:7px 9px;border:1px solid #dfe3dc;text-align:left;vertical-align:top} th{background:#f2f4ef}',
+      '.ge-dil-grid-print{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:1em 0}.ge-dil-grid-print:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}.ge-dil-grid-print>*{padding:8px 12px;border:1px solid #d9e3de;border-radius:8px;background:#f6f8f7}.ge-dil-grid-print p{margin:0}',
       'img{max-width:100%;height:auto} .ge-attachments{display:grid;gap:8px;margin:1.25em 0;padding:12px;border:1px solid #e2e7e1;border-radius:8px;background:#fafbf8} .ge-attachment-card{display:flex;flex-wrap:wrap;gap:8px;color:#66736c;font:12px/1.5 system-ui,sans-serif} .ge-attachment-download{font-weight:650}',
       'hr{height:1px;margin:2em 0;border:0;background:#e2e5df}',
       '@media(max-width:640px){body{padding:12px}main{min-height:0;padding:36px 24px}article>.message-body,article[data-role="user"]>.message-body{max-width:calc(100% - 30px);margin-left:30px}article[data-role="user"]>.message-body{margin-right:30px;margin-left:auto}}',
@@ -585,9 +593,9 @@
       id: message.id,
       role: message.role,
       ...(settings.customizeRoleNames ? { roleLabel: roleLabel(message, settings) } : {}),
-      markdown: message.markdown,
+      markdown: message.role === 'assistant' ? (api.portableDilMarkdown?.(message.markdown) ?? message.markdown) : message.markdown,
       text: message.text,
-      html: sanitizeHtml(message.html),
+      html: sanitizeHtml(message.html, message.role),
       ...(settings.includeMessageTimestamp && message.createTime ? { createTime: messageTimestamp(message, settings) } : {}),
       ...(version === 2 || message.assetIds.length ? { assetIds: message.assetIds.slice(0, 1000) } : {})
     }));
@@ -625,7 +633,7 @@
       row.push(message.id, message.role);
       if (settings.customizeRoleNames) row.push(roleLabel(message, settings));
       if (settings.includeMessageTimestamp) row.push(messageTimestamp(message, settings) || String(message.createTime || ''));
-      row.push(message.markdown, message.text, sanitizeHtml(message.html));
+      row.push(messageBody(message, 'markdown'), message.text, sanitizeHtml(message.html, message.role));
       return row;
     });
     return [header, ...rows].map((row) => row.map(csvField).join(',')).join('\r\n') + '\r\n';

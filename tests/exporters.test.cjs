@@ -229,6 +229,9 @@ test('rejects unsupported formats and malformed message input', () => {
 
 test('filters tool and analysis messages and ChatGPT citation tokens consistently while preserving user text, links, and image-only messages', () => {
   const citation = '\uE200cite turn0search0\uE201';
+  const damagedCitation = '□filecite□turn3file0□L904-L934□';
+  const nulCitation = damagedCitation.replaceAll('□', '\u0000');
+  const entityCitation = damagedCitation.replaceAll('□', '&#x25a1;').replace('turn3file0', 'turn9file0');
   const branched = {
     schemaVersion: 2, title: 'Filter fixture', url: 'https://chatgpt.com/c/filter',
     selection: { branchId: '__all' },
@@ -237,8 +240,8 @@ test('filters tool and analysis messages and ChatGPT citation tokens consistentl
       { id: 'u1', role: 'user', markdown: `Please keep ${citation} and [my link](<https://example.com/user>).`, text: `Please keep ${citation}`, html: `<p>Please keep ${citation} <a href="https://example.com/user">my link</a></p>` },
       { id: 'tool1', role: 'tool', markdown: 'secret tool call', text: 'secret tool call', html: '<p>secret tool call</p>' },
       { id: 'analysis1', role: 'assistant', visibility: 'internal', classification: 'analysis', markdown: 'private reasoning', text: 'private reasoning', html: '<p>private reasoning</p>' },
-      { id: 'a1', role: 'assistant', markdown: `Public answer ${citation} [official](<https://example.com/official>).`, text: `Public answer ${citation}`, html: `<p>Public answer ${citation} <a href="https://example.com/official">official</a><span data-testid="citation-source">citation source</span></p>` },
-      { id: 'empty1', role: 'assistant', markdown: `  ${citation}  `, text: citation, html: '' },
+      { id: 'a1', role: 'assistant', markdown: `Public answer ${citation} ${damagedCitation} [official](<https://example.com/official>).`, text: `Public answer ${citation} ${nulCitation}`, html: `<p>Public answer ${citation} ${entityCitation} <a href="https://example.com/official">official</a><span data-testid="citation-source">citation source</span><span data-testid="reference-badge">reference badge</span></p>` },
+      { id: 'empty1', role: 'assistant', markdown: `  ${damagedCitation}  `, text: damagedCitation, html: '' },
       { id: 'image1', role: 'assistant', markdown: '![plot](gpt-exporter-asset:image1)', text: '', html: '', assetIds: ['image1'] }
     ]
   };
@@ -250,7 +253,7 @@ test('filters tool and analysis messages and ChatGPT citation tokens consistentl
   const csv = global.GptExporter.serialize(branched, { format: 'csv', includeMetadata: false }).content;
 
   for (const output of [markdown, text, html, JSON.stringify(json), csv]) {
-    assert.doesNotMatch(output, /secret tool call|private reasoning|citation source/);
+    assert.doesNotMatch(output, /secret tool call|private reasoning|citation source|reference badge|turn3file0|turn9file0/);
   }
   assert.match(markdown, /Please keep/);
   assert.match(markdown, /https:\/\/example\.com\/official/);

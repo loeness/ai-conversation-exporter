@@ -23,15 +23,18 @@
   const HISTORY_WARNING = "仅包含当前已加载并挂载在对话 DOM 中的消息；不会获取更早或尚未加载的历史记录。";
   const PRESERVED_TEXT_START = "\uE000";
   const PRESERVED_TEXT_END = "\uE001";
-  const CHATGPT_CITATION_TOKEN = /\uE200cite\b[\s\S]*?\uE201/gi;
+  const CHATGPT_CITATION_TOKEN = /\uE200(?:filecite|cite)\b[^<\r\n\uE200\uE201]*\uE201|[\u25A1\uFFFD\u0000](?:filecite|cite)[\u25A1\uFFFD\u0000](?:turn[\da-z_]+[\u25A1\uFFFD\u0000])+(?:L\d+(?:\\?-L\d+)?[\u25A1\uFFFD\u0000])?/gi;
   const EXCLUDED_CONTENT = [
     "[data-citation]", "[data-citation-id]", "[data-annotation-type='citation' i]",
+    "[data-testid='content-reference' i]", "[data-testid='reference-badge' i]", ".citation-chip", ".source-section",
     "[data-testid*='citation' i]", "[data-testid*='sources' i]",
     "[data-testid*='analysis' i]", "[data-testid*='reasoning' i]",
     "[data-testid*='thinking' i]", "[data-testid*='thought' i]",
-    "[data-testid*='tool-call' i]", "[data-testid*='tool_call' i]",
+    "[data-testid*='tool-call' i]", "[data-testid*='tool_call' i]", "[data-testid*='tool-result' i]",
     "[data-message-channel='analysis' i]", "[data-channel='analysis' i]",
-    "[data-message-type='analysis' i]"
+    "[data-message-type='analysis' i]", "[data-message-type='thoughts' i]",
+    "[data-message-type='tool' i]", "[data-message-type='tool_result' i]", "[data-message-author-role='tool' i]",
+    "[data-message-author-role='function' i]", "[data-message-author-role='tool_call' i]"
   ].join(",");
 
   function escapeHtml(value) {
@@ -398,6 +401,7 @@
   }
 
   function stripCitationMarkers(value, role) {
+    if (typeof namespace.stripCitationTokens === "function") return namespace.stripCitationTokens(value, role);
     const text = String(value || "");
     return String(role || "").toLowerCase() === "user" ? text : text.replace(CHATGPT_CITATION_TOKEN, "");
   }
@@ -424,22 +428,23 @@
     if (scope.matches && scope.matches("[data-message-author-role]")) primary.push(scope);
     primary.push(...Array.from(scope.querySelectorAll("[data-message-author-role]")));
     const validPrimary = primary
-      .filter((element) => !isHiddenOrChrome(element) && normalizedRole(element.getAttribute("data-message-author-role")))
+      .filter((element) => !isHiddenOrChrome(element) && !element.closest(EXCLUDED_CONTENT) && normalizedRole(element.getAttribute("data-message-author-role")))
       .filter((element) => !element.parentElement?.closest("[data-message-author-role]"));
     if (validPrimary.length) {
       return validPrimary.map((element) => ({ element, content: element, role: normalizedRole(element.getAttribute("data-message-author-role")) }));
     }
 
     const articles = Array.from(scope.querySelectorAll("article[data-testid^='conversation-turn']"));
-    return articles.filter((article) => !isHiddenOrChrome(article)).map((article) => {
-      const markers = Array.from(article.querySelectorAll("[data-message-author-role], [data-author-role], [data-role]"));
+    return articles.filter((article) => !isHiddenOrChrome(article) && !article.closest(EXCLUDED_CONTENT)).map((article) => {
+      const markers = Array.from(article.querySelectorAll("[data-message-author-role], [data-author-role], [data-role]"))
+        .filter((element) => !element.closest(EXCLUDED_CONTENT));
       const ownRole = normalizedRole(article.getAttribute("data-message-author-role") || article.getAttribute("data-author-role") || article.getAttribute("data-role"));
       const marker = markers.find((item) => normalizedRole(item.getAttribute("data-message-author-role") || item.getAttribute("data-author-role") || item.getAttribute("data-role")));
       const role = ownRole || (marker && normalizedRole(marker.getAttribute("data-message-author-role") || marker.getAttribute("data-author-role") || marker.getAttribute("data-role"))) || "";
       const aria = `${article.getAttribute("aria-label") || ""} ${marker ? marker.getAttribute("aria-label") || "" : ""}`.toLowerCase();
       const inferred = /\b(user|you)\b/.test(aria) ? "user" : /\b(assistant|chatgpt)\b/.test(aria) ? "assistant" : "";
       return { element: article, content: marker || article, role: role || inferred };
-    }).filter((candidate) => candidate.role);
+    }).filter((candidate) => candidate.role && candidate.role !== "tool");
   }
 
   function messageId(element, fallbackIndex) {
@@ -500,7 +505,7 @@
         role: candidate.role,
         markdown: finishMarkdown(markdownNode(content, sourceDocument), candidate.role),
         text: finishText(textNode(content, sourceDocument, false), candidate.role),
-        html: safeHtmlNode(content, sourceDocument, false)
+        html: stripCitationMarkers(safeHtmlNode(content, sourceDocument, false), candidate.role)
       });
     }
     if (!messages.length) warnings.push("主对话 DOM 中没有找到已加载的消息。");

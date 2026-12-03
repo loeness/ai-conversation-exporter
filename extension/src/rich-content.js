@@ -528,6 +528,12 @@
     if (!container || !container.ownerDocument) return;
     const document = container.ownerDocument;
     refreshRichAssets(container, conversation);
+    for (const code of container.querySelectorAll('article[data-role="assistant"] .message-body > pre > code.language-ge-static-visual')) {
+      const visual = api.decodeDilVisual?.(code.textContent);
+      if (!visual) continue;
+      const scene = api.createDilVisual?.(visual.node, document, { parseSvg: parseDiagramSvg });
+      code.parentElement.replaceWith(scene || textElement(document, 'p', 'ge-dil-fallback', visual.text || '图形不可用'));
+    }
     api.restoreStaticDemos?.(container);
     api.restoreFlowDemos?.(container);
     api.restoreDataCharts?.(container);
@@ -750,6 +756,7 @@
     '[data-testid*="tool-call" i]', '[data-testid*="tool_call" i]', '[data-testid*="tool-result" i]',
     '[data-message-channel="analysis" i]', '[data-channel="analysis" i]',
     '[data-message-type="analysis" i]', '[data-message-type="tool" i]',
+    'figure[data-ge-flow-round]:not([data-ge-flow-round="0"])',
     'article[data-role]:not([data-role="user"]):not([data-role="assistant"])'
   ].join(',');
   const PDF_DIAGRAM = [
@@ -949,14 +956,40 @@
     }
     const walker = clone.ownerDocument.createTreeWalker(clone, 4); // SHOW_TEXT
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.parentElement?.closest('[data-ge-math], .katex, .katex-display')) {
-        node.nodeValue = node.nodeValue.replace(/\uE200cite\b[\s\S]*?\uE201/gi, '');
+      if (node.parentElement?.closest('article[data-role="assistant"]') &&
+          !node.parentElement.closest('[data-ge-math], .katex, .katex-display')) {
+        node.nodeValue = api.stripCitationTokens?.(node.nodeValue, 'assistant') ??
+          node.nodeValue.replace(/\uE200(?:filecite|cite)\b[^\uE200\uE201]*\uE201/gi, '');
       }
     }
   }
 
-  function safeSnapshotClone(container, purpose, pdfDiagrams) {
+  function simpleDilGrid(scene) {
+    const grid = scene?.children.length === 1 && scene.firstElementChild;
+    return grid && grid.matches('.ge-dil-grid[data-dil-layout="grid"]') &&
+      grid.children.length >= 2 && grid.children.length <= 3 &&
+      grid.textContent.length <= 1400 && !grid.querySelector('img, table, .ge-dil-row, .ge-dil-slider, .ge-dil-grid .ge-dil-grid');
+  }
+
+  function safeSnapshotClone(container, purpose, pdfDiagrams, dilScenes) {
     const clone = container.cloneNode(true);
+    const originalScenes = container.querySelectorAll('.ge-dil-visual');
+    for (const [index, scene] of Array.from(clone.querySelectorAll('.ge-dil-visual')).entries()) {
+      const source = originalScenes[index];
+      if (simpleDilGrid(source)) {
+        scene.firstElementChild.classList.add('ge-dil-grid-print');
+        for (const line of scene.querySelectorAll('div > span.ge-dil-text')) {
+          const paragraph = clone.ownerDocument.createElement('p');
+          paragraph.append(...line.childNodes);
+          line.replaceWith(paragraph);
+        }
+        continue;
+      }
+      const fallback = textElement(clone.ownerDocument, 'p', 'ge-dil-fallback',
+        scene.innerText || scene.textContent || '图形不可用');
+      scene.replaceWith(fallback);
+      dilScenes.push({ source, fallback });
+    }
     if (purpose === 'pdf') filterPdfContent(clone, pdfDiagrams);
     if (clone.nodeType === 1) clone.removeAttribute('style');
     for (const svg of Array.from(clone.querySelectorAll('svg'))) {
@@ -1049,10 +1082,54 @@
       (job.type === 'svg' ? 'SVG diagram' : 'Mermaid diagram'), diagram.size);
   }
 
+  async function rasterizeDilScene({ source, fallback }, document) {
+    const images = source.querySelectorAll('img.ge-dil-svg-image');
+    const captions = Array.from(source.querySelectorAll('.ge-dil-caption'), (caption) => caption.textContent);
+    const onlyDiagram = images.length === 1 && source.textContent.trim() === captions.join('').trim() &&
+      !source.querySelector('.ge-dil-slider, .ge-dil-grid');
+    try {
+      if (onlyDiagram) {
+        const image = images[0];
+        const size = { width: image.width, height: image.height };
+        if (!validCanvasSize(size.width, size.height)) return;
+        const bitmap = await loadSnapshotImage(image.src, document.defaultView.Image);
+        const canvas = document.createElement('canvas');
+        canvas.width = size.width * 2;
+        canvas.height = size.height * 2;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        if (captions.length) fallback.after(textElement(document, 'p', 'ge-dil-caption', captions.join(' ')));
+        replaceWithSnapshotImage(fallback, canvas.toDataURL('image/png'), image.alt || '示意图', size);
+        return;
+      }
+      const bounds = source.getBoundingClientRect();
+      const size = { width: Math.ceil(bounds.width), height: Math.ceil(bounds.height) };
+      if (!validCanvasSize(size.width, size.height)) return;
+      if (!unwrapVendor('html2canvas')) await api.loadVendor?.('math');
+      const canvasRenderer = unwrapVendor('html2canvas');
+      if (typeof canvasRenderer !== 'function') return;
+      const canvas = await canvasRenderer(source, {
+        backgroundColor: '#ffffff',
+        scale: Math.min(2, Math.sqrt(8000000 / (size.width * size.height))),
+        logging: false, allowTaint: false, imageTimeout: 3000, removeContainer: true,
+        ignoreElements: (element) => {
+          if (element === document.head || element.contains(source) || source.contains(element)) return false;
+          return !document.head?.contains(element) || !element.matches('style, link[rel="stylesheet"]');
+        }
+      });
+      const data = canvas.toDataURL('image/png');
+      if (isRasterDataUrl(data)) replaceWithSnapshotImage(fallback, data, '演示或图表', size);
+    } catch (_) {
+      // Keep the readable content if Chromium cannot produce a snapshot.
+    }
+  }
+
   async function snapshotRichContent(container, { onProgress, purpose, includeDiagrams = false } = {}) {
     if (!container || typeof container.cloneNode !== 'function') throw new TypeError('富内容容器无效');
     const pdfDiagrams = purpose === 'pdf' && includeDiagrams === true ? [] : null;
-    const clone = safeSnapshotClone(container, purpose, pdfDiagrams);
+    const dilScenes = [];
+    const clone = safeSnapshotClone(container, purpose, pdfDiagrams, dilScenes);
     const document = clone.ownerDocument || root.document;
     const host = document && document.body;
     const formulas = clone.querySelectorAll('[data-ge-math="true"][data-ge-rendered="true"]');
@@ -1075,7 +1152,7 @@
     try {
       // Read every layout before replacing any node. Measuring after each
       // replacement would repeatedly reflow the entire conversation.
-      const total = formulas.length + diagrams.length + (pdfDiagrams?.length || 0);
+      const total = formulas.length + diagrams.length + dilScenes.length + (pdfDiagrams?.length || 0);
       if (total) onProgress?.({ completed: 0, total });
       const measuredFormulas = Array.from(formulas, (node) => measureMath(node, document));
       const measuredDiagrams = Array.from(diagrams, (node) => ({ node, size: measureSvg(node) }));
@@ -1136,6 +1213,10 @@
       const loadMermaid = mermaidLoader();
       for (const job of pdfDiagrams || []) {
         await rasterizePdfDiagram(job, document, loadMermaid);
+        await reportProgress();
+      }
+      for (const job of dilScenes) {
+        await rasterizeDilScene(job, document);
         await reportProgress();
       }
       for (const element of Array.from(clone.querySelectorAll('[data-ge-image-placeholder], [data-ge-image-ref], [data-ge-asset-id], [data-ge-math], [data-ge-mermaid], [data-ge-mermaid-error], [data-ge-snapshot-measuring]'))) {

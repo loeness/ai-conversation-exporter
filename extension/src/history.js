@@ -13,7 +13,7 @@
   const MAX_ASSET_BYTES = 20 * 1024 * 1024;
   const ALLOWED_ROLES = new Set(["user", "assistant", "system", "tool"]);
   const INTERNAL_MESSAGE_TYPES = new Set([
-    "analysis", "reasoning", "thinking", "thought", "chain_of_thought", "reasoning_recap",
+    "analysis", "reasoning", "thinking", "thought", "thoughts", "chain_of_thought", "reasoning_recap", "model_editable_context",
     "tool", "tool_call", "tool_result", "function_call", "function_result", "browser", "python"
   ]);
   const SNAPSHOT_REQUEST = "GPT_EXPORTER_PAGE_SNAPSHOT_REQUEST";
@@ -81,10 +81,10 @@
 
   function isInternalMessage(message, role, metadata) {
     if (role === "system" || role === "tool") return true;
-    const channel = cleanString(metadata.channel, 80).trim().toLowerCase();
-    if (channel === "analysis") return true;
-    const messageType = cleanString(metadata.message_type, 80).trim().toLowerCase();
-    if (INTERNAL_MESSAGE_TYPES.has(messageType)) return true;
+    if (metadata.is_visually_hidden_from_conversation === true || metadata.is_thinking_preamble_message === true ||
+        metadata.is_user_system_message === true) return true;
+    const labels = [metadata.channel, message.channel, metadata.message_type, message.content?.content_type];
+    if (labels.some((label) => INTERNAL_MESSAGE_TYPES.has(cleanString(label, 80).trim().toLowerCase()))) return true;
     const recipient = typeof message.recipient === "string" ? message.recipient.trim() : "";
     return role === "assistant" && !!recipient && recipient.toLowerCase() !== "all";
   }
@@ -144,7 +144,7 @@
       if (!isRecord(item)) continue;
       if ([item.markdown, item.text, item.html].some((value) => typeof value === "string" && value.length > MAX_TEXT_CHARS)) contentWasTruncated = true;
       const markdown = cleanString(item.markdown, MAX_TEXT_CHARS);
-      const text = cleanString(item.text || markdown, MAX_TEXT_CHARS);
+      const text = cleanString(item.text || (api.portableDilMarkdown?.(markdown) ?? markdown), MAX_TEXT_CHARS);
       const id = cleanString(item.id || "message-" + (index + 1), 300);
       messages.push({
         id,
@@ -169,6 +169,12 @@
       source: { kind: options.kind, complete: false, ...(options.conversationId ? { conversationId: cleanString(options.conversationId, 300) } : {}) },
       assets: [], warnings
     };
+  }
+
+  function renderAssistantMarkdown(markdown, dil) {
+    const body = api.stripCitationTokens?.(markdown, "assistant") ?? markdown;
+    const withVisuals = api.projectDilVisuals?.(body, dil) ?? body;
+    return api.renderDilComparisons?.(withVisuals, dil) ?? withVisuals;
   }
 
   function normalizeGraph(graph, options, warnings, title, url) {
@@ -347,10 +353,12 @@
         if (missingImageMarkers.length) markdown += (markdown ? "\n\n" : "") + missingImageMarkers.join("\n");
       }
       const originalMarkdown = markdown;
-      if (role === "assistant" && !internal && typeof api.renderDilComparisons === "function") {
-        markdown = api.renderDilComparisons(markdown, options.comparisonSources?.get(id) || metadata.model_dil_v2);
+      if (role === "assistant" && !internal) {
+        const dil = metadata.model_dil_v2;
+        const graphVisual = isRecord(dil) ? { ...dil, viewState: dil.viewState || metadata.view_state } : null;
+        markdown = renderAssistantMarkdown(markdown, options.comparisonSources?.get(id) || graphVisual);
       }
-      const expandedComparisons = markdown !== originalMarkdown;
+      const expandedAnswer = markdown !== originalMarkdown;
 
       const attachmentCandidates = [];
       let attachmentCount = 0;
@@ -377,7 +385,8 @@
         if (!markdown.includes(marker)) markdown += (markdown ? "\n\n" : "") + marker;
       }
       const assetIds = [...new Set(partAssetIds.concat(localAssetIds))];
-      const text = (expandedComparisons ? cleanString(markdown.replace(/!\[([^\]]*)\]\(gpt-exporter-asset:[^)]+\)/g, "[Image: $1]"), MAX_TEXT_CHARS) : "") ||
+      const portable = expandedAnswer ? (api.portableDilMarkdown?.(markdown) ?? markdown) : "";
+      const text = (expandedAnswer ? cleanString(portable.replace(/!\[([^\]]*)\]\(gpt-exporter-asset:[^)]+\)/g, "[Image: $1]"), MAX_TEXT_CHARS) : "") ||
         textParts.map((part) => part.replace(/!\[([^\]]*)\]\(gpt-exporter-asset:[^)]+\)/g, "[Image: $1]")).join("\n") ||
         cleanString(content.text, MAX_TEXT_CHARS) || cleanString(markdown, MAX_TEXT_CHARS);
       const normalized = {
@@ -885,7 +894,7 @@
       }
       if (octaneRows.length) {
         const messages = octaneRows.map(({id, role, markdown, dil}) => ({
-          id, role, markdown: dil && api.renderDilComparisons ? api.renderDilComparisons(markdown, dil) : markdown
+          id, role, markdown: role === "assistant" ? renderAssistantMarkdown(markdown, dil) : markdown
         }));
         const kind = route.kind === "shared" ? "shared" : "dom";
         const model = normalizeConversation({ title: pageTitle(doc), messages }, { url, kind, conversationId: route.id });

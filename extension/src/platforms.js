@@ -142,19 +142,22 @@
   ].join(",");
   const EXCLUDED_CONTENT = [
     "[data-citation]", "[data-citation-id]", "[data-annotation-type='citation' i]",
+    "[data-testid='content-reference' i]", "[data-testid='reference-badge' i]", ".citation-chip", ".source-section",
     "[data-testid*='citation' i]", "[data-testid*='sources' i]",
     "[data-testid*='analysis' i]", "[data-testid*='reasoning' i]",
     "[data-testid*='thinking' i]", "[data-testid*='thought' i]",
-    "[data-testid*='tool-call' i]", "[data-testid*='tool_call' i]",
+    "[data-testid*='tool-call' i]", "[data-testid*='tool_call' i]", "[data-testid*='tool-result' i]",
     "[data-message-channel='analysis' i]", "[data-channel='analysis' i]",
-    "[data-message-type='analysis' i]"
+    "[data-message-type='analysis' i]", "[data-message-type='thoughts' i]",
+    "[data-message-type='tool' i]", "[data-message-type='tool_result' i]", "[data-message-author-role='tool' i]",
+    "[data-message-author-role='function' i]", "[data-message-author-role='tool_call' i]"
   ].join(",");
   const INTERNAL_CLASSIFICATIONS = new Set([
-    "internal", "private", "hidden", "tool", "tool_call", "function", "function_call",
-    "analysis", "thought", "thinking", "reasoning", "citation", "citations"
+    "internal", "private", "hidden", "tool", "tool_call", "tool_result", "function", "function_call", "function_result",
+    "analysis", "thought", "thoughts", "thinking", "reasoning", "citation", "citations"
   ]);
-  const TOOL_ROLES = new Set(["tool", "tool_call", "function", "browser", "python"]);
-  const CHATGPT_CITATION_TOKEN = /\uE200cite\b[\s\S]*?\uE201/gi;
+  const TOOL_ROLES = new Set(["tool", "tool_call", "tool_result", "function", "function_call", "function_result", "browser", "python"]);
+  const CHATGPT_CITATION_TOKEN = /\uE200(?:filecite|cite)\b[^<\r\n\uE200\uE201]*\uE201|[\u25A1\uFFFD\u0000](?:filecite|cite)[\u25A1\uFFFD\u0000](?:turn[\da-z_]+[\u25A1\uFFFD\u0000])+(?:L\d+(?:\\?-L\d+)?[\u25A1\uFFFD\u0000])?/gi;
   const WARNINGS = Object.freeze([
     "仅包含当前页面已加载并挂载的消息。",
     "完整会话历史不可用；未加载的更早消息不会导出。",
@@ -264,7 +267,7 @@
         continue;
       }
       for (const element of matched) {
-        if (isHiddenOrChrome(element)) continue;
+        if (isHiddenOrChrome(element) || element.closest(EXCLUDED_CONTENT)) continue;
         const role = typeof message.roleFor === "function" ? message.roleFor(element) : message.role;
         if (role !== "user" && role !== "assistant") continue;
         let content = element;
@@ -284,7 +287,7 @@
     }
     for (const element of explicit) {
       const role = explicitRole(element);
-      if (role && !isHiddenOrChrome(element) && !roles.has(element)) roles.set(element, { role, content: element });
+      if (role && !isHiddenOrChrome(element) && !element.closest(EXCLUDED_CONTENT) && !roles.has(element)) roles.set(element, { role, content: element });
     }
 
     const inDomOrder = [];
@@ -525,6 +528,7 @@
   namespace.capturePageKey = capturePageKey;
   namespace.collectPlatformConversation = collectPlatformConversation;
   namespace.isExcludedContentElement = isExcludedContentElement;
+  namespace.stripCitationTokens = stripCitationTokens;
   namespace.isMessageVisible = isMessageVisible;
   namespace.filterVisibleMessages = filterVisibleMessages;
 })(globalThis);

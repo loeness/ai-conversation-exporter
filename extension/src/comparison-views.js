@@ -2,7 +2,7 @@
   'use strict';
 
   const api = root.GptExporter || (root.GptExporter = {});
-  const SELECTION_UNAVAILABLE = /^(?:Current selection unavailable[.]?|当前(?:选择|选项)不可用[。.]?)$/i;
+  const SELECTION_UNAVAILABLE = /^(?:Current selection unavailable[.]?|当前(?:选择|选项|所选项)不可用[。.]?)$/i;
   const ROW_TYPES = new Set(['row', 'table-row']);
   const MAX_ADDED_CHARS = 48000;
 

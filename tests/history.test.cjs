@@ -109,8 +109,13 @@ test("marks internal system, tool, thinking, and tool-call messages without chan
     { id: "system-root", role: "system" },
     { id: "python-tool", role: "python" },
     { id: "analysis", role: "assistant", metadata: { channel: "analysis" } },
+    { id: "top-level-analysis", role: "assistant", channel: "analysis" },
     { id: "commentary", role: "assistant", metadata: { channel: "commentary" } },
+    { id: "thinking-preamble", role: "assistant", channel: "commentary", metadata: { is_thinking_preamble_message: true } },
     { id: "reasoning-recap", role: "assistant", metadata: { message_type: "reasoning_recap" } },
+    { id: "thoughts-content", role: "assistant", contentType: "thoughts" },
+    { id: "hidden-answer-fragment", role: "assistant", channel: "final", metadata: { is_visually_hidden_from_conversation: true } },
+    { id: "system-user", role: "user", metadata: { is_user_system_message: true } },
     { id: "tool-call", role: "assistant", recipient: "browser.search", metadata: { message_type: "tool_call" } },
     { id: "all-recipient", role: "assistant", recipient: "all" },
     { id: "empty-recipient", role: "assistant", recipient: "  " }
@@ -125,9 +130,10 @@ test("marks internal system, tool, thinking, and tool-call messages without chan
       message: {
         id: entry.id,
         author: { role: entry.role },
+        channel: entry.channel,
         ...(entry.recipient !== undefined ? { recipient: entry.recipient } : {}),
         metadata: entry.metadata || {},
-        content: { content_type: "text", parts: [entry.id + " body"] }
+        content: { content_type: entry.contentType || "text", parts: [entry.id + " body"] }
       }
     };
   });
@@ -141,7 +147,8 @@ test("marks internal system, tool, thinking, and tool-call messages without chan
   assert.deepEqual(model.messages.map((message) => message.id), ids);
   assert.deepEqual(model.branches[0].messageIds, ids);
   assert.deepEqual(model.messages.filter((message) => message.visibility === "internal").map((message) => message.id), [
-    "system-root", "python-tool", "analysis", "reasoning-recap", "tool-call"
+    "system-root", "python-tool", "analysis", "top-level-analysis", "thinking-preamble", "reasoning-recap",
+    "thoughts-content", "hidden-answer-fragment", "system-user", "tool-call"
   ]);
   assert.equal(model.messages.find((message) => message.id === "python-tool").role, "tool");
   assert.equal(model.messages.find((message) => message.id === "commentary").visibility, undefined);

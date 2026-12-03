@@ -133,23 +133,31 @@ test("sanitizes active payloads and keeps image alt text out of preview media", 
 
 test("removes explicit assistant citation markers without changing user wording or ordinary links", () => {
   const citation = "\uE200cite turn0search0\uE201";
+  const fileCitation = "\uE200filecite\uE202turn2file0\uE202L12-L19\uE201";
+  const damagedCitation = "□filecite□turn3file0□L904-L934□";
   const result = extract(`
     <main>
-      <div data-message-author-role="user" data-message-id="user-citation">I typed ${citation} and <a href="https://example.com/user">a normal link</a>.</div>
+      <div data-message-author-role="user" data-message-id="user-citation">I typed ${citation} and ${damagedCitation} with <a href="https://example.com/user">a normal link</a>.</div>
       <div data-message-author-role="assistant" data-message-id="assistant-citation">
-        <p>Answer ${citation} <a href="https://example.com/source">ordinary link</a></p>
+        <p>Answer ${citation} ${fileCitation} ${damagedCitation} <a href="https://example.com/source">ordinary link</a></p>
+        <p>Keep □ symbols and <code>const value = 'filecite';</code></p>
         <span data-testid="citation-source">citation source card</span>
+        <a data-testid="content-reference" href="https://example.com/badge">reference badge</a>
         <div data-testid="reasoning-content">private reasoning</div>
       </div>
+      <div data-message-channel="analysis"><div data-message-author-role="assistant">Separate reasoning message</div></div>
+      <div data-message-author-role="tool">Tool result</div>
     </main>`);
 
   assert.equal(result.messages.length, 2);
   assert.match(result.messages[0].markdown, /turn0search0/);
   assert.match(result.messages[0].html, /href="https:\/\/example\.com\/user"/);
-  assert.doesNotMatch(result.messages[1].markdown, /turn0search0|citation source|private reasoning/);
-  assert.doesNotMatch(result.messages[1].text, /turn0search0|citation source|private reasoning/);
-  assert.match(result.messages[1].html, /ordinary link/);
-  assert.doesNotMatch(result.messages[1].html, /citation-source|reasoning-content|citation source|private reasoning/);
+  assert.ok(result.messages[0].text.includes(damagedCitation));
+  for (const body of [result.messages[1].markdown, result.messages[1].text, result.messages[1].html]) {
+    assert.doesNotMatch(body, /turn0search0|turn2file0|turn3file0|citation source|reference badge|private reasoning/);
+    assert.match(body, /Keep □ symbols/);
+  }
+  assert.match(result.messages[1].html, /href="https:\/\/example\.com\/source">ordinary link<\/a><\/p>\s*<p>Keep □ symbols and <code>/);
 });
 
 test("uses conversation-turn fallback when role data is unavailable and ignores unrelated articles", () => {

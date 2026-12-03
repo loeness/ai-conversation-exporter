@@ -129,12 +129,13 @@ print(json.dumps({'text': '\\n'.join(page.extract_text() or '' for page in reade
 
 function assertPdf(pdf) {
   const body = pdf.text.replace(/\s/g, '');
-  for (const total of totals) assert.ok(body.includes('当前总流量' + total), `Flow caption for total ${total} is missing`);
+  assert.ok(body.includes('当前总流量' + totals[0]), 'The initial network caption is present');
+  for (const total of totals.slice(1)) assert.ok(!body.includes('当前总流量' + total), `Extra frame exported for total ${total}`);
   for (const phrase of [series, '最终总流量为5', 'FLOW-PDF-FIXTURE', 'FLOW-PDF-END']) assert.ok(body.includes(phrase), `Missing PDF text: ${phrase}`);
   assert.doesNotMatch(body, /[\uE200-\uE202]|charts_widget_v2|&(?:lt|quot);|\\u[0-9a-f]{4}|chartType|下一轮|增广进度|flowchartLR|<svg/i);
   const images = Object.values(pdf.images);
   const flowImages = images.filter(image => image.size.join('x') === '1520x660');
-  assert.equal(flowImages.length, 4, 'PDF contains four distinct network snapshots');
+  assert.equal(flowImages.length, 1, 'PDF contains one static network frame');
   assert.ok(flowImages.every(image => image.ink > 5000), 'The network snapshots have visible content');
   const chartImages = images.filter(image => image.size.join('x') === '1520x780');
   assert.equal(chartImages.length, 1, 'PDF contains the chart raster');

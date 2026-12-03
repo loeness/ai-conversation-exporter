@@ -1,0 +1,47 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+
+globalThis.acorn = require('acorn');
+require('../extension/src/comparison-extractor.js');
+require('../extension/src/dil-projection.js');
+const { projectDilVisuals, portableDilMarkdown } = globalThis.GptExporter;
+
+function payload(children) {
+  return {
+    constants: {},
+    code: `DIL.render(__dil.jsx(() => {
+      return __dil.jsx(__dil.Fragment, null, ${children.join(',')});
+    }));`
+  };
+}
+
+const diagram = "__dil.jsx('svg',{viewBox:'0 0 100 40'},__dil.jsx('text',{x:10,y:20},'North connector'))";
+const question = "__dil.jsx('title',null,'2. Route overview')";
+const conclusion = "__dil.jsx('text',null,'The route connects both terminals.')";
+const heading = '## 2\\. Route overview';
+const closing = 'The route connects both terminals.';
+
+test('adds a static scene between Markdown anchors while preserving the trailing code fence', () => {
+  const tail = '\n\n```text\nDiagnostic notes\n```';
+  const input = heading + '\n\n[Graphic unavailable]\n\n' + closing + tail;
+  const result = projectDilVisuals(input, payload([question, diagram, conclusion]));
+  assert.equal(portableDilMarkdown(result), heading + '\n\nNorth connector\n\n' + closing + tail);
+});
+
+test('keeps graphics at the beginning and end of a reply, including a graphics-only reply', () => {
+  const middle = "__dil.jsx('text',null,'Terminals are marked below.')";
+  const input = 'Terminals are marked below.';
+  const result = projectDilVisuals(input, payload([diagram, middle, diagram]));
+  assert.deepEqual(portableDilMarkdown(result).trim().split('\n\n'),
+    ['North connector', input, 'North connector']);
+  assert.equal(portableDilMarkdown(projectDilVisuals('', payload([diagram]))).trim(), 'North connector');
+});
+
+test('leaves ambiguous fallback spans and unresolved sibling content intact', () => {
+  const repeated = [heading, 'Keep this prose', heading, closing].join('\n\n');
+  assert.equal(projectDilVisuals(repeated, payload([question, diagram, conclusion])), repeated);
+  const unresolved = [heading, 'Unsupported scene and explanation.', closing].join('\n\n');
+  assert.equal(projectDilVisuals(unresolved, payload([question, diagram, 'globalThis.unknown()', conclusion])), unresolved);
+});

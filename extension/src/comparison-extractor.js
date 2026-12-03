@@ -14,6 +14,8 @@
   const MAX_TEXT_LENGTH = 8000;
   const MAX_OUTPUT_TEXT = 24000;
   const MAX_OUTPUT_NODES = 1600;
+  const MAX_STATIC_OUTPUT_TEXT = 160000;
+  const MAX_STATIC_OUTPUT_NODES = 10000;
   const RESERVED = new Set(['DIL', '__dil', '__dilSafe', 'Math', 'Array', 'Number']);
   const JSX_TYPES = new Set([
     'card', 'box', 'row', 'column', 'text', 'title', 'caption', 'divider', 'table',
@@ -21,6 +23,23 @@
     'list', 'list-item', 'badge', 'heading', 'label'
   ]);
   const JSX_PROPS = new Set(['header', 'color', 'align', 'size', 'weight', 'variant']);
+  const STATIC_TYPES = new Set([
+    ...JSX_TYPES, 'fragment', 'grid', 'grid-item', 'col', 'slider', 'spacer', 'icon',
+    'blockquote', 'math', 'svg', 'g', 'path', 'rect', 'ellipse', 'circle', 'line',
+    'polyline', 'polygon', 'defs', 'marker', 'tspan', 'desc'
+  ]);
+  const STATIC_PROPS = new Set([
+    ...JSX_PROPS, 'background', 'border', 'radius', 'padding', 'gap', 'flex', 'wrap',
+    'height', 'minHeight', 'width', 'columns', 'marker', 'lineThrough', 'name', 'block',
+    'value', 'min', 'max', 'step', 'viewBox', 'x', 'y', 'x1', 'x2', 'y1', 'y2',
+    'cx', 'cy', 'r', 'rx', 'ry', 'd', 'points', 'fill', 'fillOpacity', 'stroke',
+    'strokeWidth', 'strokeDasharray', 'strokeOpacity', 'opacity', 'fontSize', 'fontWeight',
+    'textAnchor', 'transform', 'id', 'refX', 'refY', 'markerWidth', 'markerHeight',
+    'markerUnits', 'orient', 'markerStart', 'markerMid', 'markerEnd'
+  ]);
+  const OMITTED_TYPES = new Set([
+    'button', 'pressable', 'segmented-control', '__chatgptClientDefinedWidget'
+  ]);
   const UNSUPPORTED = Symbol('unsupported');
   const MISSING = Symbol('missing');
 
@@ -94,6 +113,13 @@
     return null;
   }
 
+  function isFragment(node) {
+    const component = node?.arguments?.[0];
+    return methodCall(node, '__dil', 'jsx') && component?.type === 'MemberExpression'
+      && !component.optional && !component.computed
+      && identifier(component.object, '__dil') && identifier(component.property, 'Fragment');
+  }
+
   function objectProperties(node) {
     check(node?.type === 'ObjectExpression' && node.properties.length <= MAX_LIST_LENGTH);
     return node.properties.map(property => {
@@ -102,6 +128,24 @@
       check(isSafeKey(key));
       return [String(key), property.value];
     });
+  }
+
+  function literalState(node, budget, depth = 0) {
+    check(node && depth <= MAX_EVAL_DEPTH && --budget.remaining >= 0);
+    if (node.type === 'Literal') return checkedScalar(node.value);
+    if (node.type === 'UnaryExpression' && node.operator === '-'
+      && node.argument.type === 'Literal' && typeof node.argument.value === 'number') {
+      return checkedScalar(-node.argument.value);
+    }
+    if (node.type === 'ArrayExpression') {
+      check(node.elements.length <= MAX_LIST_LENGTH);
+      return node.elements.map(item => literalState(item, budget, depth + 1));
+    }
+    const value = Object.create(null);
+    for (const [key, entry] of objectProperties(node)) {
+      value[key] = literalState(entry, budget, depth + 1);
+    }
+    return value;
   }
 
   function arrow(node) {
@@ -128,7 +172,7 @@
     });
   }
 
-  function rootBindings(statements, dil) {
+  function rootBindings(statements, dil, staticBudget) {
     const bindings = new Map();
     const states = new Map();
     const declarations = new Set();
@@ -136,12 +180,15 @@
     const constants = dataProperty(dil, 'constants');
     const rawView = dataProperty(dil, 'viewState');
     const view = rawView && typeof rawView === 'object' ? dataProperty(rawView, 'root') : MISSING;
+    const interpreter = staticBudget && createInterpreter(null, staticBudget, jsonRoots, true);
+    const stateBudget = { remaining: MAX_DATA_ENTRIES };
 
     function declare(identifierNode) {
       check(identifierNode?.type === 'Identifier');
       const name = identifierNode.name;
       check(!RESERVED.has(name) && !declarations.has(name));
       declarations.add(name);
+      if (interpreter) check(declarations.size <= 256);
       return name;
     }
 
@@ -156,6 +203,12 @@
             bindings.set(name, reference);
           } else if (init?.type === 'Literal' && isScalar(init.value)) {
             bindings.set(name, init.value);
+          } else if (interpreter && directCall(init, '__dilSafe')) {
+            try {
+              bindings.set(name, interpreter.evaluate(init, bindings));
+            } catch {
+              // Leave unresolved declarations unavailable to their dependent blocks.
+            }
           }
           continue;
         }
@@ -166,18 +219,24 @@
         const name = declare(id.elements[0]);
         const setter = declare(id.elements[1]);
         const [initial, settings] = init.arguments;
-        if (initial?.type !== 'Literal' || !isScalar(initial.value)) continue;
-        let value = initial.value;
-        if (settings?.type === 'ObjectExpression') {
-          const key = new Map(objectProperties(settings)).get('key');
-          if (key?.type === 'Literal' && typeof key.value === 'string' && isSafeKey(key.value)
-            && view && typeof view === 'object') {
-            const current = dataProperty(view, key.value);
-            if (isScalar(current)) value = current;
+        if (!interpreter && (initial?.type !== 'Literal' || !isScalar(initial.value))) continue;
+        try {
+          let value = interpreter ? literalState(initial, stateBudget) : initial.value;
+          if (settings?.type === 'ObjectExpression') {
+            const key = new Map(objectProperties(settings)).get('key');
+            if (key?.type === 'Literal' && typeof key.value === 'string' && isSafeKey(key.value)
+              && view && typeof view === 'object') {
+              const current = dataProperty(view, key.value);
+              if (interpreter && current !== MISSING) value = cloneJson(current, stateBudget);
+              else if (isScalar(current)) value = current;
+            }
           }
+          bindings.set(name, value);
+          states.set(name, setter);
+        } catch (error) {
+          if (!interpreter) throw error;
+          // Unresolved state is unavailable to blocks that depend on it.
         }
-        bindings.set(name, value);
-        states.set(name, setter);
       }
     }
     check(bindings.size <= 256);
@@ -237,12 +296,18 @@
     }
   }
 
-  function createInterpreter(control, totalBudget, jsonRoots) {
+  function createInterpreter(control, totalBudget, jsonRoots, staticMode = false) {
     let steps = MAX_EVAL_STEPS;
     let outputText = MAX_OUTPUT_TEXT;
     let outputNodes = MAX_OUTPUT_NODES;
     const nodes = new WeakMap();
     const dataBudget = { remaining: MAX_DATA_ENTRIES };
+
+    function spendSteps(count) {
+      steps -= count;
+      totalBudget.remaining -= count;
+      check(steps >= 0 && totalBudget.remaining >= 0);
+    }
 
     function appendChild(output, value, size, depth = 0) {
       check(depth <= MAX_EVAL_DEPTH && --outputNodes >= 0);
@@ -268,7 +333,8 @@
     }
 
     function evaluate(node, scope, depth = 0) {
-      check(node && depth <= MAX_EVAL_DEPTH && --steps >= 0 && --totalBudget.remaining >= 0);
+      check(node && depth <= MAX_EVAL_DEPTH);
+      spendSteps(1);
       const read = child => evaluate(child, scope, depth + 1);
 
       function invoke(callback, values) {
@@ -295,8 +361,19 @@
           for (const [key, value] of objectProperties(node)) data[key] = read(value);
           return data;
         }
+        case 'TemplateLiteral': {
+          check(staticMode && node.expressions.length <= MAX_LIST_LENGTH);
+          let value = node.quasis[0].value.cooked;
+          for (let index = 0; index < node.expressions.length; index += 1) {
+            value = checkedScalar(value + checkedScalar(read(node.expressions[index]))
+              + node.quasis[index + 1].value.cooked);
+          }
+          return checkedScalar(value);
+        }
         case 'MemberExpression': {
           check(!node.optional);
+          if (staticMode && !node.computed && identifier(node.object, 'Math')
+            && identifier(node.property, 'PI')) return Math.PI;
           const object = read(node.object);
           check(object && !nodes.has(object));
           const key = node.computed ? read(node.property) : node.property.name;
@@ -322,6 +399,12 @@
           throw UNSUPPORTED;
         }
         case 'BinaryExpression':
+          if (staticMode && (node.operator === '==' || node.operator === '!=')
+            && (node.left.value === null || node.right.value === null)) {
+            const other = read(node.left.value === null ? node.right : node.left);
+            const isNullish = other === null || other === undefined;
+            return node.operator === '==' ? isNullish : !isNullish;
+          }
           return applyBinary(node.operator, read(node.left), read(node.right));
         case 'CallExpression': {
           check(!node.optional);
@@ -332,16 +415,39 @@
             return invoke(args[0], []);
           }
           if (methodCall(node, '__dil', 'jsx')) {
-            const type = jsxType(node);
-            check(JSX_TYPES.has(type));
+            const type = staticMode && isFragment(node) ? 'fragment' : jsxType(node);
+            if (control) check(type !== 'slider' && type !== 'stepper');
+            if (staticMode && (OMITTED_TYPES.has(type) || identifier(args[0], 'FileCite'))) return null;
+            check((staticMode ? STATIC_TYPES : JSX_TYPES).has(type));
             const props = {};
             if (args[1] && !(args[1].type === 'Literal' && args[1].value === null)) {
               for (const [key, expression] of objectProperties(args[1])) {
-                if (JSX_PROPS.has(key)) props[key] = checkedScalar(read(expression));
+                if (!(staticMode ? STATIC_PROPS : JSX_PROPS).has(key)) continue;
+                const value = read(expression);
+                if (staticMode && key === 'border' && value && typeof value === 'object') {
+                  const border = {};
+                  for (const field of ['size', 'color']) {
+                    const item = dataProperty(value, field);
+                    if (item !== MISSING) border[field] = checkedScalar(item);
+                  }
+                  props.border = border;
+                } else {
+                  props[key] = checkedScalar(value);
+                }
               }
             }
             const children = [];
             const size = { nodes: 1, text: 0 };
+            if (staticMode) {
+              for (const value of Object.values(props)) {
+                if (typeof value === 'string') size.text += value.length;
+                if (typeof value?.color === 'string') size.text += value.color.length;
+                if (typeof value?.size === 'string') size.text += value.size.length;
+              }
+              check(size.text <= MAX_OUTPUT_TEXT);
+              outputText -= size.text;
+              check(outputText >= 0);
+            }
             for (const child of args.slice(2)) appendChild(children, read(child), size);
             const component = { type, props, children };
             nodes.set(component, size);
@@ -356,6 +462,15 @@
             const values = args.map(arg => Number(checkedScalar(read(arg))));
             return checkedScalar(methodCall(node, 'Math', 'min') ? Math.min(...values) : Math.max(...values));
           }
+          if (staticMode && (methodCall(node, 'Math', 'floor') || methodCall(node, 'Math', 'sin')
+            || methodCall(node, 'Math', 'cos'))) {
+            check(args.length === 1);
+            const value = read(args[0]);
+            check(typeof value === 'number' && Number.isFinite(value));
+            if (identifier(node.callee.property, 'floor')) return Math.floor(value);
+            if (identifier(node.callee.property, 'sin')) return Math.sin(value);
+            return Math.cos(value);
+          }
           if (methodCall(node, 'Array', 'from')) {
             check(args.length === 2);
             const properties = objectProperties(args[0]);
@@ -366,6 +481,38 @@
             return Array.from({ length }, (_, index) => invoke(args[1], [undefined, index]));
           }
           const callee = node.callee;
+          if (staticMode && callee.type === 'MemberExpression' && !callee.optional
+            && !callee.computed && args.length === 1) {
+            if (identifier(callee.property, 'split')) {
+              const value = read(callee.object);
+              const separator = read(args[0]);
+              check(typeof value === 'string' && typeof separator === 'string');
+              spendSteps(value.length + separator.length);
+              const parts = value.split(separator, MAX_LIST_LENGTH + 1);
+              check(parts.length <= MAX_LIST_LENGTH);
+              return parts;
+            }
+            if (identifier(callee.property, 'includes')) {
+              const value = read(callee.object);
+              const search = checkedScalar(read(args[0]));
+              if (typeof value === 'string') {
+                check(typeof search === 'string');
+                spendSteps(value.length + search.length);
+                return value.includes(search);
+              }
+              check(Array.isArray(value) && value.length <= MAX_LIST_LENGTH);
+              spendSteps(value.length);
+              return value.includes(search);
+            }
+          }
+          if (staticMode && callee.type === 'MemberExpression' && !callee.optional
+            && !callee.computed && identifier(callee.property, 'toFixed') && args.length <= 1) {
+            const value = read(callee.object);
+            const digits = args.length ? read(args[0]) : 0;
+            check(typeof value === 'number' && Number.isFinite(value)
+              && Number.isInteger(digits) && digits >= 0 && digits <= 20);
+            return value.toFixed(digits);
+          }
           if (callee.type === 'MemberExpression' && !callee.optional && !callee.computed
             && identifier(callee.property, 'map') && args.length === 1) {
             const list = read(callee.object);
@@ -380,17 +527,52 @@
       }
     }
 
-    return { evaluate };
+    function render(expression, bindings) {
+      const children = [];
+      const size = { nodes: 0, text: 0 };
+      appendChild(children, evaluate(expression, bindings), size);
+      totalBudget.nodes -= size.nodes;
+      totalBudget.text -= size.text;
+      check(totalBudget.nodes >= 0 && totalBudget.text >= 0);
+      if (children.length === 1 && nodes.has(children[0])) return children[0];
+      if (children.length) return { type: 'fragment', props: {}, children };
+      return null;
+    }
+
+    return { evaluate, render };
   }
 
   function validatedOptions(control, { bindings, states, jsonRoots }, budget) {
     check(control.arguments.length === 2);
     const properties = new Map(objectProperties(control.arguments[1]));
     const state = properties.get('value');
-    check(state?.type === 'Identifier' && states.has(state.name));
-    check(identifier(properties.get('onChange'), states.get(state.name)));
+    const onChange = properties.get('onChange');
+    let name = state?.name;
+    let booleanOptions;
+    if (state?.type === 'ConditionalExpression') {
+      name = state.test?.name;
+      check(identifier(state.test, name) && typeof bindings.get(name) === 'boolean');
+      const whenTrue = state.consequent;
+      const whenFalse = state.alternate;
+      check(whenTrue.type === 'Literal' && typeof whenTrue.value === 'string'
+        && whenFalse.type === 'Literal' && typeof whenFalse.value === 'string'
+        && whenTrue.value !== whenFalse.value);
+      const params = arrow(onChange);
+      const setterCall = onChange.body;
+      check(params.length === 1 && directCall(setterCall, states.get(name))
+        && setterCall.arguments.length === 1);
+      const condition = setterCall.arguments[0];
+      check(condition.type === 'BinaryExpression' && condition.operator === '==='
+        && identifier(condition.left, params[0]) && condition.right.type === 'Literal'
+        && condition.right.value === whenTrue.value);
+      booleanOptions = new Map([[whenTrue.value, true], [whenFalse.value, false]]);
+    } else {
+      check(state?.type === 'Identifier' && identifier(onChange, states.get(name)));
+    }
+    check(states.has(name));
     const options = createInterpreter(null, budget, jsonRoots).evaluate(properties.get('options'), bindings);
     check(Array.isArray(options) && options.length >= 2 && options.length <= 6);
+    if (booleanOptions) check(options.length === booleanOptions.size);
     const usedValues = new Set();
     const usedLabels = new Set();
     const values = options.map(option => {
@@ -399,11 +581,12 @@
       check((typeof value === 'string' || typeof value === 'number') && isScalar(value));
       check(typeof label === 'string' && label.trim() && label.length <= 200);
       check(!usedLabels.has(label) && !usedValues.has(value));
+      if (booleanOptions) check(booleanOptions.has(value));
       usedLabels.add(label);
       usedValues.add(value);
-      return { label, value };
+      return { label, value: booleanOptions ? booleanOptions.get(value) : value };
     });
-    return { name: state.name, values };
+    return { name, values, staticMode: Boolean(booleanOptions) };
   }
 
   function extractDilComparisons(dil) {
@@ -432,10 +615,11 @@
           if (candidate.controlCount !== 1) continue;
           try {
             const { bindings, jsonRoots } = environment;
-            const { name, values } = validatedOptions(candidate.control, environment, evalBudget);
+            const { name, values, staticMode } = validatedOptions(candidate.control, environment, evalBudget);
             const options = values.map(({ label, value }) => {
               const scope = new Map(bindings).set(name, value);
-              const node = createInterpreter(candidate.control, evalBudget, jsonRoots).evaluate(container, scope);
+              const node = createInterpreter(candidate.control, evalBudget, jsonRoots, staticMode)
+                .evaluate(container, scope);
               return { label, nodes: [node] };
             });
             comparisons.push({ options });
@@ -450,5 +634,43 @@
     return comparisons;
   }
 
+  function extractDilStaticBlocks(dil) {
+    const result = { blocks: [], childCount: 0 };
+    try {
+      const code = dataProperty(dil, 'code');
+      check(typeof code === 'string' && code.length <= MAX_SOURCE_BYTES
+        && new TextEncoder().encode(code).length <= MAX_SOURCE_BYTES);
+      if (typeof root.acorn?.parse !== 'function') return result;
+      const program = root.acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script' });
+      const roots = renderRoots(program);
+      if (roots.length !== 1) return result;
+      const statements = roots[0];
+      const returns = statements.filter(statement => statement.type === 'ReturnStatement');
+      const wrapper = returns.length === 1 ? returns[0].argument : null;
+      const fragment = isFragment(wrapper);
+      if (!fragment && !['svg', 'grid', 'card'].includes(jsxType(wrapper))) return result;
+      const evalBudget = {
+        remaining: MAX_TOTAL_EVAL_STEPS, nodes: MAX_STATIC_OUTPUT_NODES, text: MAX_STATIC_OUTPUT_TEXT
+      };
+      const { bindings, jsonRoots } = rootBindings(statements, dil, evalBudget);
+      const children = fragment ? wrapper.arguments.slice(2) : [wrapper];
+      check(children.length <= MAX_OUTPUT_NODES);
+      result.childCount = children.length;
+      for (const [index, child] of children.entries()) {
+        if (evalBudget.remaining <= 0 || evalBudget.nodes <= 0 || evalBudget.text <= 0) break;
+        try {
+          const node = createInterpreter(null, evalBudget, jsonRoots, true).render(child, bindings);
+          if (node) result.blocks.push({ index, node });
+        } catch {
+          // Keep the index available for matching to the existing export fallback.
+        }
+      }
+    } catch {
+      // Malformed or oversized payloads leave the surrounding export intact.
+    }
+    return result;
+  }
+
   api.extractDilComparisons = extractDilComparisons;
+  api.extractDilStaticBlocks = extractDilStaticBlocks;
 })(globalThis);
