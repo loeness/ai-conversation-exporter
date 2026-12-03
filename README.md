@@ -25,6 +25,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#see-it-in-action">Screenshots</a> ·
+  <a href="#what-it-does">Supported visuals</a> ·
   <a href="#compatibility-and-limits">Compatibility</a> ·
   <a href="#development">Development</a>
 </p>
@@ -34,29 +35,35 @@ GptExporter is a local-first browser extension. Choose the messages you want, ad
 ## See it in action
 
 <p align="center">
-  <a href="docs/screenshots/conversation-reader.png"><img src="docs/screenshots/conversation-reader.png" alt="The GptExporter reader showing message selection on the left and a conversation with a formula, a Mermaid flowchart, and inline SVG on the right" width="1200"></a>
+  <a href="docs/screenshots/reader-rendered-visuals-en.png"><img src="docs/screenshots/reader-rendered-visuals-en.png" alt="English GptExporter reader showing message selection, a typeset equation, a Mermaid request flowchart, standalone SVG cards, and a native bar chart" width="1200"></a>
 </p>
 
-**1. Build the export in the reader.** Pick messages or a ChatGPT branch and check the rendered math and diagrams alongside the text.
+**1. Build the export in the reader.** Pick messages or a ChatGPT branch and check the rendered equation, Mermaid flowchart, SVG cards, and native bar chart alongside the text.
 
 <p align="center">
-  <a href="docs/screenshots/pdf-layout-preview.png"><img src="docs/screenshots/pdf-layout-preview.png" alt="Actual PDF pagination preview with font size, density, paper size, orientation, and Mermaid and SVG options above the document" width="1120"></a>
+  <a href="docs/screenshots/pdf-layout-preview-en.png"><img src="docs/screenshots/pdf-layout-preview-en.png" alt="English PDF pagination preview with controls for font size, density, paper size, orientation, and Mermaid and SVG inclusion" width="1120"></a>
 </p>
 
-**2. Tune the PDF before saving.** Adjust typography and spacing over the real paginated document. Download saves the same file you previewed.
+**2. Tune the PDF before saving.** Check the same visuals in the paginated document and adjust the layout. Download saves the same file you previewed.
 
-*Captured from the unpacked extension running locally in Chromium with a synthetic cache-performance conversation. The screenshots show the default English interface.*
+*Captured from the unpacked extension running locally in Chromium with a synthetic API-latency conversation. The screenshots show the default English interface.*
 
 ## What it does
 
-| Feature | What you can do |
+**Render charts and diagrams in the reader, then carry them into the PDF.** Ordinary conversation text stays searchable. The visuals below are handled differently depending on what the source makes available.
+
+| Visual | Render and export behavior |
 | --- | --- |
-| **PDF layout** | Set body text to 8–13 pt, choose compact, standard, or roomy spacing, and select A4 or Letter in portrait or landscape. Text remains searchable. |
-| **Math and diagrams** | Export typeset formulas, supported SVG and Mermaid, code blocks, and text diagrams. Supported charts and interactive widgets become static images; a widget keeps its saved or default state. |
-| **Message selection** | Export individual messages or the selected conversation. When ChatGPT returns a structured conversation tree, switch branches or inspect all returned branches. |
-| **Quick PDF** | Open the menu beside **Select** and click **All**, **Questions** (user messages), or **Answers** (assistant messages) to download using the default layout. |
-| **Reusable formats** | Export to PDF, Markdown, HTML, TXT, JSON, or CSV. Offline HTML can include images and diagrams; Markdown and JSON preserve available formula and Mermaid source. |
-| **Manual capture** | If a widget cannot be converted automatically, select its visible area and save the current frame. This also works for visible Canvas content and embedded pages. |
+| **Mermaid** | Flowcharts, sequence diagrams, class diagrams, state diagrams, and Gantt charts render in the reader and can be included in PDF. Compatible Mermaid and SVG are included by default; use the PDF preview checkbox to omit those diagrams. Mermaid `timeline` blocks are not included in PDF. |
+| **Standalone SVG** | Compatible SVG drawings, such as diagrams, annotated illustrations, and cards, render inline and can be embedded as static visuals in PDF. This is not an editable SVG export. |
+| **Native ChatGPT charts** | Recognized **line, bar, pie, and scatter** chart data is redrawn locally and included as a static chart in PDF. |
+| **Supported interactive visuals** | Supported widgets, including selected max-flow and slider demos, can be represented by a **single saved or default state**. Export does not preserve live controls or animation. |
+| **Images, math, and text diagrams** | Available PNG, JPEG, WebP, and GIF images can be embedded; PDF uses a still image for GIFs. LaTeX formulas are typeset, and monospaced diagrams keep their alignment. |
+| **Other visible widgets** | Use **Capture charts and demos → Save current frame** to bring a visible Canvas, WebGL demo, map, or embedded widget into the export as a static screenshot. This does not recreate the widget or its data. |
+
+**Choose the output that matches your use case.** Use PDF for a paginated copy with the rendered visuals, or standalone HTML for an offline page that can embed supported visuals. Markdown and JSON preserve available Mermaid and formula source for reuse; TXT and CSV are text-oriented, not rendered copies.
+
+The reader lets you pick individual messages and available ChatGPT branches. Set body text to **8–13 pt**, choose **compact, standard, or roomy** spacing, and use **A4 or Letter** in portrait or landscape. For a one-click PDF with the default layout, open the menu next to **Select** and choose **All**, **Questions**, or **Answers**.
 
 ## Quick start
 
@@ -84,7 +91,7 @@ To update an unpacked installation, run `git pull --ff-only` in the checkout. Re
 
 See the [platform matrix](docs/platforms.md) for supported domains and details. GptExporter is not an account-wide backup. It cannot recover deleted or inaccessible messages, expired attachments, or every interactive widget.
 
-PDF includes compatible standalone SVG and Mermaid by default. Supported Mermaid types include flowcharts, sequence, class, state, and Gantt diagrams. Mermaid `timeline` blocks are excluded. For an unsupported widget, open the toolbar popup on the source tab and use **Capture charts and demos** → **Save current frame**.
+Diagram and media availability depends on what the original platform exposes. See [What it does](#what-it-does) for the renderable types and the manual capture fallback.
 
 ## Privacy
 

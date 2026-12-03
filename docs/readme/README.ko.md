@@ -15,11 +15,11 @@ AI 대화를 보기 좋고 다시 읽기 쉬운 문서로 바꿉니다. GptExpor
 
 ## 미리보기
 
-[![리더에서 내보낼 메시지를 고르고 수식, Mermaid 다이어그램, SVG가 어떻게 표시되는지 확인할 수 있습니다.](../screenshots/conversation-reader.png)](../screenshots/conversation-reader.png)
+[![리더에서 내보낼 메시지를 고르고 수식, Mermaid 다이어그램, SVG가 어떻게 표시되는지 확인할 수 있습니다.](../screenshots/reader-rendered-visuals-en.png)](../screenshots/reader-rendered-visuals-en.png)
 
 **1.** 리더에서 내보낼 메시지를 고르고 수식, Mermaid 다이어그램, SVG가 어떻게 표시되는지 확인할 수 있습니다.
 
-[![PDF의 실제 페이지 나눔을 확인하며 글자 크기, 배치 밀도, 용지 크기, 세로·가로 방향을 조정합니다.](../screenshots/pdf-layout-preview.png)](../screenshots/pdf-layout-preview.png)
+[![PDF의 실제 페이지 나눔을 확인하며 글자 크기, 배치 밀도, 용지 크기, 세로·가로 방향을 조정합니다.](../screenshots/pdf-layout-preview-en.png)](../screenshots/pdf-layout-preview-en.png)
 
 **2.** PDF의 실제 페이지 나눔을 확인하며 글자 크기, 배치 밀도, 용지 크기, 세로·가로 방향을 조정합니다.
 

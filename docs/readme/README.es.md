@@ -15,11 +15,11 @@ Convierte conversaciones de IA en PDF bien maquetados y archivos reutilizables. 
 
 ## En acción
 
-[![El lector permite seleccionar mensajes y comprobar cómo se muestran las fórmulas, los diagramas Mermaid y los SVG.](../screenshots/conversation-reader.png)](../screenshots/conversation-reader.png)
+[![El lector permite seleccionar mensajes y comprobar cómo se muestran las fórmulas, los diagramas Mermaid y los SVG.](../screenshots/reader-rendered-visuals-en.png)](../screenshots/reader-rendered-visuals-en.png)
 
 **1.** El lector permite seleccionar mensajes y comprobar cómo se muestran las fórmulas, los diagramas Mermaid y los SVG.
 
-[![Vista previa del PDF real: ajusta el tamaño de letra, la densidad, el papel y la orientación antes de descargarlo.](../screenshots/pdf-layout-preview.png)](../screenshots/pdf-layout-preview.png)
+[![Vista previa del PDF real: ajusta el tamaño de letra, la densidad, el papel y la orientación antes de descargarlo.](../screenshots/pdf-layout-preview-en.png)](../screenshots/pdf-layout-preview-en.png)
 
 **2.** Vista previa del PDF real: ajusta el tamaño de letra, la densidad, el papel y la orientación antes de descargarlo.
 

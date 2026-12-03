@@ -15,11 +15,11 @@ Exportiere KI-Unterhaltungen als ansprechend gesetzte PDFs oder zur Weiterverarb
 
 ## Vorschau
 
-[![In der Leseansicht lassen sich Nachrichten auswählen und Formeln, Mermaid-Diagramme und SVGs prüfen.](../screenshots/conversation-reader.png)](../screenshots/conversation-reader.png)
+[![In der Leseansicht lassen sich Nachrichten auswählen und Formeln, Mermaid-Diagramme und SVGs prüfen.](../screenshots/reader-rendered-visuals-en.png)](../screenshots/reader-rendered-visuals-en.png)
 
 **1.** In der Leseansicht lassen sich Nachrichten auswählen und Formeln, Mermaid-Diagramme und SVGs prüfen.
 
-[![Vorschau des paginierten PDFs mit Einstellungen für Schriftgröße, Layoutdichte, Papierformat und Seitenausrichtung.](../screenshots/pdf-layout-preview.png)](../screenshots/pdf-layout-preview.png)
+[![Vorschau des paginierten PDFs mit Einstellungen für Schriftgröße, Layoutdichte, Papierformat und Seitenausrichtung.](../screenshots/pdf-layout-preview-en.png)](../screenshots/pdf-layout-preview-en.png)
 
 **2.** Vorschau des paginierten PDFs mit Einstellungen für Schriftgröße, Layoutdichte, Papierformat und Seitenausrichtung.
 

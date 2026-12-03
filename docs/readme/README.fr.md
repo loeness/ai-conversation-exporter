@@ -15,11 +15,11 @@ Transformez vos conversations avec une IA en PDF soignés ou en fichiers réutil
 
 ## Aperçu de l’extension
 
-[![Le lecteur permet de sélectionner les messages et de vérifier le rendu des formules, des diagrammes Mermaid et des SVG.](../screenshots/conversation-reader.png)](../screenshots/conversation-reader.png)
+[![Le lecteur permet de sélectionner les messages et de vérifier le rendu des formules, des diagrammes Mermaid et des SVG.](../screenshots/reader-rendered-visuals-en.png)](../screenshots/reader-rendered-visuals-en.png)
 
 **1.** Le lecteur permet de sélectionner les messages et de vérifier le rendu des formules, des diagrammes Mermaid et des SVG.
 
-[![Aperçu du PDF paginé : réglez la taille du texte, l’espacement, le format et l’orientation avant le téléchargement.](../screenshots/pdf-layout-preview.png)](../screenshots/pdf-layout-preview.png)
+[![Aperçu du PDF paginé : réglez la taille du texte, l’espacement, le format et l’orientation avant le téléchargement.](../screenshots/pdf-layout-preview-en.png)](../screenshots/pdf-layout-preview-en.png)
 
 **2.** Aperçu du PDF paginé : réglez la taille du texte, l’espacement, le format et l’orientation avant le téléchargement.
 

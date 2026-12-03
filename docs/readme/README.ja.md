@@ -15,11 +15,11 @@ AI との会話を、読み返しやすい文書に。GptExporter は、会話�
 
 ## プレビュー
 
-[![リーダーで必要なメッセージを選択し、数式、Mermaid、SVG の表示を確認できます。](../screenshots/conversation-reader.png)](../screenshots/conversation-reader.png)
+[![リーダーで必要なメッセージを選択し、数式、Mermaid、SVG の表示を確認できます。](../screenshots/reader-rendered-visuals-en.png)](../screenshots/reader-rendered-visuals-en.png)
 
 **1.** リーダーで必要なメッセージを選択し、数式、Mermaid、SVG の表示を確認できます。
 
-[![実際の PDF のページ割りを見ながら、文字サイズ、余白の密度、用紙サイズ、縦向き／横向きを調整できます。](../screenshots/pdf-layout-preview.png)](../screenshots/pdf-layout-preview.png)
+[![実際の PDF のページ割りを見ながら、文字サイズ、余白の密度、用紙サイズ、縦向き／横向きを調整できます。](../screenshots/pdf-layout-preview-en.png)](../screenshots/pdf-layout-preview-en.png)
 
 **2.** 実際の PDF のページ割りを見ながら、文字サイズ、余白の密度、用紙サイズ、縦向き／横向きを調整できます。
 

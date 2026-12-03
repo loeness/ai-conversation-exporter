@@ -32,11 +32,11 @@
 
 ## 功能展示
 
-[![阅读器中选择消息并预览公式、Mermaid 和 SVG](../screenshots/conversation-reader.png)](../screenshots/conversation-reader.png)
+[![阅读器中选择消息并预览公式、Mermaid 和 SVG](../screenshots/reader-rendered-visuals-en.png)](../screenshots/reader-rendered-visuals-en.png)
 
 **1. 阅读器。** 左边选择消息，右边查看排好的公式、Mermaid 和 SVG。
 
-[![实际 PDF 分页预览与版式设置](../screenshots/pdf-layout-preview.png)](../screenshots/pdf-layout-preview.png)
+[![实际 PDF 分页预览与版式设置](../screenshots/pdf-layout-preview-en.png)](../screenshots/pdf-layout-preview-en.png)
 
 **2. PDF 分页预览。** 在实际分页上调整字号、紧凑度、纸张和方向，再下载同一份文件。
 
