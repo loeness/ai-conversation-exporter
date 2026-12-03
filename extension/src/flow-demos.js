@@ -1,5 +1,6 @@
 (function attachGptExporterFlowDemos(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   const WIDTH = 760;
@@ -331,17 +332,17 @@
       figure.className = 'ge-static-demo';
       figure.setAttribute('data-ge-static-demo', 'flow-network');
       figure.setAttribute('data-ge-flow-round', String(round));
-      const detail = round === 0 ? '初始网络' : '第 ' + round + ' 轮增广后';
-      const heading = detail + ' · 当前总流量 ' + snapshot.total;
+      const detail = round === 0 ? t("初始网络") : t("第 ") + round + t(" 轮增广后");
+      const heading = detail + t(" · 当前总流量 ") + snapshot.total;
       const image = document.createElement('img');
       image.className = 'ge-static-demo-image';
       image.src = dataUrl;
       image.width = WIDTH;
       image.height = HEIGHT;
-      image.alt = heading + '。各边流量 / 容量：' + descriptions.join('、');
+      image.alt = heading + t("。各边流量 / 容量：") + descriptions.join('、');
       const caption = document.createElement('figcaption');
       caption.className = 'ge-static-demo-caption';
-      caption.textContent = heading + '。边标签为流量 / 容量。' + (round ? ' + 表示增加，− 表示撤销。' : '');
+      caption.textContent = heading + t("。边标签为流量 / 容量。") + (round ? t(" + 表示增加，− 表示撤销。") : '');
       figure.append(image, caption);
       return figure;
     } catch (_) {

@@ -23,7 +23,9 @@ Transformez vos conversations avec une IA en PDF soignés ou en fichiers réutil
 
 **2.** Aperçu du PDF paginé : réglez la taille du texte, l’espacement, le format et l’orientation avant le téléchargement.
 
-*Captures réalisées dans Chromium avec l’extension décompressée et une conversation fictive. L’interface de l’extension est en chinois.*
+*Captures réalisées dans Chromium avec l’extension décompressée et une conversation fictive.*
+
+L’interface est en anglais par défaut. Utilisez le menu **Language** de l’extension pour choisir sa langue. Les captures montrent l’interface en anglais.
 
 ## Fonctionnalités
 
@@ -42,7 +44,7 @@ Chrome ou Edge basé sur Chromium 114 ou ultérieur est requis. Aucun compte Gpt
    ```
 
 2. Ouvrez `chrome://extensions` ou `edge://extensions`, activez le mode développeur et chargez l’extension non empaquetée en sélectionnant le dossier `extension/` du dépôt.
-3. Rechargez la conversation. **SELECT** ouvre le lecteur. Les options **All**, **Questions** et **Answers** téléchargent directement un PDF avec la mise en page par défaut.
+3. Rechargez la conversation. **Sélectionner** ouvre le lecteur. Les options **Tout**, **Questions** et **Réponses** téléchargent directement un PDF avec la mise en page par défaut.
 
 ## Confidentialité et limites
 

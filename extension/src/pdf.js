@@ -1,5 +1,6 @@
 (function attachGptExporterPdf(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   const FONT_FILE = 'NotoSansCJKsc-Regular.otf';
@@ -332,9 +333,9 @@
 
   function makeMetadata(conversation) {
     const rows = [];
-    if (conversation && conversation.title) rows.push(['标题', cleanText(conversation.title)]);
-    if (conversation && conversation.url) rows.push(['来源', cleanText(conversation.url)]);
-    if (conversation && conversation.exportedAt) rows.push(['导出时间', cleanText(conversation.exportedAt)]);
+    if (conversation && conversation.title) rows.push([t("标题"), cleanText(conversation.title)]);
+    if (conversation && conversation.url) rows.push([t("来源"), cleanText(conversation.url)]);
+    if (conversation && conversation.exportedAt) rows.push([t("导出时间"), cleanText(conversation.exportedAt)]);
     const content = [];
     if (conversation && conversation.title) content.push({ text: cleanText(conversation.title), style: 'documentTitle' });
     if (rows.length > 1) {
@@ -350,7 +351,7 @@
     const warnings = Array.isArray(conversation && conversation.warnings)
       ? conversation.warnings.filter(Boolean).map(cleanText)
       : [];
-    if (warnings.length) content.push({ text: `提示：${warnings.join('；')}`, style: 'warning', margin: [0, 0, 0, 10] });
+    if (warnings.length) content.push({ text: t("提示：{0}", warnings.join('；')), style: 'warning', margin: [0, 0, 0, 10] });
     if (content.length) content.push({ text: ' ', margin: [0, 0, 0, 3] });
     return content;
   }
@@ -374,13 +375,13 @@
           files[key] = { src: source.dataUrl, name };
           attachment = { name, key, status: 'ready' };
         } else {
-          attachment = { name, status: 'unavailable', reason: '文件数据格式无效或尚未载入' };
+          attachment = { name, status: 'unavailable', reason: t("文件数据格式无效或尚未载入") };
         }
       } else {
         attachment = {
           name,
           status: 'unavailable',
-          reason: asset.status === 'pending' ? '文件尚未载入' : '文件不可用'
+          reason: asset.status === 'pending' ? t("文件尚未载入") : t("文件不可用")
         };
       }
       const list = byMessage.get(messageId) || [];
@@ -393,11 +394,11 @@
   function attachmentContent(attachments) {
     const content = [];
     for (const attachment of attachments || []) {
-      content.push({ text: `附件：${attachment.name}`, style: 'attachment', margin: [12, 2, 0, 3] });
+      content.push({ text: t("附件：{0}", attachment.name), style: 'attachment', margin: [12, 2, 0, 3] });
       if (attachment.status === 'ready') {
-        content.push({ text: '已嵌入 PDF 附件面板', color: '#64716b', fontSize: 8, margin: [12, 0, 0, 6] });
+        content.push({ text: t("已嵌入 PDF 附件面板"), color: '#64716b', fontSize: 8, margin: [12, 0, 0, 6] });
       } else {
-        content.push({ text: `[附件未嵌入：${attachment.reason}]`, color: '#8d3b3b', fontSize: 8, margin: [12, 0, 0, 6] });
+        content.push({ text: t("[附件未嵌入：{0}]", attachment.reason), color: '#8d3b3b', fontSize: 8, margin: [12, 0, 0, 6] });
       }
     }
     return content;
@@ -411,7 +412,7 @@
 
   function imageFallback(image) {
     const alt = cleanText(image.getAttribute('alt') || '').trim();
-    return { text: alt ? `[图片未嵌入：${alt}]` : '[图片未嵌入：图像数据不可用]', style: 'resourceFallback', margin: [0, 3, 0, 7] };
+    return { text: alt ? t("[图片未嵌入：{0}]", alt) : t("[图片未嵌入：图像数据不可用]"), style: 'resourceFallback', margin: [0, 3, 0, 7] };
   }
 
   function imageDimensions(source) {
@@ -705,20 +706,20 @@
     const settings = options || {};
     const conversation = settings.conversation && typeof settings.conversation === 'object' ? settings.conversation : {};
     const selectedMessages = Array.isArray(settings.messages) ? settings.messages : (Array.isArray(conversation.messages) ? conversation.messages : []);
-    if (!selectedMessages.length) throw new TypeError('请至少选择一条消息后再生成 PDF。');
+    if (!selectedMessages.length) throw new TypeError(t("请至少选择一条消息后再生成 PDF。"));
     const selectedIds = new Set(selectedMessages.map((message) => message && message.id != null ? String(message.id) : '').filter(Boolean));
     const conversationOnly = settings.conversationOnly === true;
     let container = settings.container;
-    if (!container || container.nodeType !== 1) throw new TypeError('PDF 内容容器无效或尚未完成渲染。');
+    if (!container || container.nodeType !== 1) throw new TypeError(t("PDF 内容容器无效或尚未完成渲染。"));
     if (conversationOnly && container.querySelector(CONVERSATION_CHROME)) {
       container = container.cloneNode(true);
       container.querySelectorAll(CONVERSATION_CHROME).forEach((node) => node.remove());
     }
 
     const requestedPageSize = settings.pageSize == null ? 'A4' : String(settings.pageSize).toUpperCase();
-    if (!Object.prototype.hasOwnProperty.call(PAGE_WIDTH, requestedPageSize)) throw new TypeError('PDF 纸张规格仅支持 A4 或 LETTER。');
+    if (!Object.prototype.hasOwnProperty.call(PAGE_WIDTH, requestedPageSize)) throw new TypeError(t("PDF 纸张规格仅支持 A4 或 LETTER。"));
     const orientation = settings.orientation == null ? 'portrait' : String(settings.orientation).toLowerCase();
-    if (orientation !== 'portrait' && orientation !== 'landscape') throw new TypeError('PDF 页面方向仅支持 portrait 或 landscape。');
+    if (orientation !== 'portrait' && orientation !== 'landscape') throw new TypeError(t("PDF 页面方向仅支持 portrait 或 landscape。"));
     const includeMetadata = !conversationOnly && settings.includeMetadata !== false;
     const modernLayout = conversationOnly || settings.fontSize != null || settings.density != null;
     const fontSize = Number.isInteger(settings.fontSize) && settings.fontSize >= 8 && settings.fontSize <= 13
@@ -853,7 +854,7 @@
       if (DANGEROUS_TAGS.has(tag)) return [];
       if (tag === 'svg' || tag === 'math' || tag === 'canvas' || tag === 'video' || tag === 'audio') {
         const label = tag === 'math' ? textOf(node) : '';
-        return [{ text: label ? `[未转换的公式：${label}]` : `[未转换的${tag === 'svg' ? '矢量图' : tag === 'math' ? '公式' : tag === 'canvas' ? '画布图像' : '媒体'}]`, style: 'resourceFallback', margin: [0, 3, 0, 7] }];
+        return [{ text: label ? t("[未转换的公式：{0}]", label) : t("[未转换的{0}]", tag === 'svg' ? t("矢量图") : tag === 'math' ? t("公式") : tag === 'canvas' ? t("画布图像") : t("媒体")), style: 'resourceFallback', margin: [0, 3, 0, 7] }];
       }
       if (tag === 'img') {
         const source = imageInfo(node.getAttribute('src'));
@@ -973,7 +974,7 @@
       }
       if (tag === 'table') {
         const table = buildTable(node, width, typography, imageInfo, imageName);
-        return table ? [table] : [{ text: '[表格没有可导出的行]', style: 'resourceFallback' }];
+        return table ? [table] : [{ text: t("[表格没有可导出的行]"), style: 'resourceFallback' }];
       }
       if (tag === 'blockquote') {
         const blocks = renderFlowChildren(node, context);
@@ -1064,7 +1065,7 @@
       if (!conversationOnly && selectedIds.has(messageId) && !articleIds.has(messageId)) content.push(...attachmentContent(items));
     }
     if (!content.length || (!renderedArticleCount && !textOf(container).trim() && !Object.keys(attachments.files).length)) {
-      throw new TypeError('PDF 内容为空。请确认所选消息已完成渲染后重试。');
+      throw new TypeError(t("PDF 内容为空。请确认所选消息已完成渲染后重试。"));
     }
 
     const definition = {
@@ -1107,7 +1108,7 @@
       },
       content,
       footer: (currentPage, pageCount) => ({
-        text: `第 ${currentPage} 页 / 共 ${pageCount} 页`,
+        text: t("第 {0} 页 / 共 {1} 页", currentPage, pageCount),
         alignment: 'center',
         font: FONT_FAMILY,
         fontSize: 8,
@@ -1203,7 +1204,7 @@
     const base = root.document && root.document.baseURI || root.location && root.location.href;
     if (base) {
       const url = new URL(fontPath, base);
-      if (url.origin !== new URL(base).origin) throw new Error('PDF 字体路径必须来自扩展本地资源。');
+      if (url.origin !== new URL(base).origin) throw new Error(t("PDF 字体路径必须来自扩展本地资源。"));
       return url.href;
     }
     return fontPath;
@@ -1223,25 +1224,25 @@
   async function ensureFont(pdfMake, file = FONT_FILE, family = FONT_FAMILY, registration = fontRegistration) {
     if (registration.has(pdfMake)) return registration.get(pdfMake);
     const loading = (async () => {
-      if (typeof root.fetch !== 'function') throw new Error('无法读取本地 PDF 字体：当前环境不支持 fetch。');
+      if (typeof root.fetch !== 'function') throw new Error(t("无法读取本地 PDF 字体：当前环境不支持 fetch。"));
       let response;
       try {
         response = await root.fetch(getLocalFontUrl(file), { credentials: 'same-origin', cache: 'force-cache' });
       } catch (_) {
-        throw new Error(`无法读取本地 PDF 字体 ${file}。请重新安装扩展后重试。`);
+        throw new Error(t("无法读取本地 PDF 字体 {0}。请重新安装扩展后重试。", file));
       }
       if (!response || !response.ok || typeof response.arrayBuffer !== 'function') {
-        throw new Error(`本地 PDF 字体 ${file} 不可用，PDF 未生成。`);
+        throw new Error(t("本地 PDF 字体 {0} 不可用，PDF 未生成。", file));
       }
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (!bytes.length) throw new Error(`本地 PDF 字体 ${file} 为空，PDF 未生成。`);
+      if (!bytes.length) throw new Error(t("本地 PDF 字体 {0} 为空，PDF 未生成。", file));
       const vfs = Object.assign({}, pdfMake.vfs || {});
       if (typeof pdfMake.addVirtualFileSystem === 'function') {
         // pdfmake passes the data to Buffer, which copies typed arrays without decoding them.
         vfs[file] = { data: bytes, encoding: 'base64' };
         pdfMake.addVirtualFileSystem(vfs);
       } else {
-        if (typeof root.btoa !== 'function') throw new Error('当前环境无法将本地 PDF 字体注册到虚拟文件系统。');
+        if (typeof root.btoa !== 'function') throw new Error(t("当前环境无法将本地 PDF 字体注册到虚拟文件系统。"));
         vfs[file] = bytesToBase64(bytes);
         pdfMake.vfs = vfs;
       }
@@ -1262,7 +1263,7 @@
       await api.loadVendor?.('pdf');
       pdfMake = root.GptExporterVendors?.pdfMake;
     }
-    if (!pdfMake || typeof pdfMake.createPdf !== 'function') throw new Error('本地 PDF 生成组件不可用，请重新加载扩展后重试。');
+    if (!pdfMake || typeof pdfMake.createPdf !== 'function') throw new Error(t("本地 PDF 生成组件不可用，请重新加载扩展后重试。"));
     return pdfMake;
   }
 
@@ -1286,14 +1287,14 @@
     }
     let pdf;
     try { pdf = pdfMake.createPdf(definition); }
-    catch (error) { throw new Error(`PDF 文档构建失败：${error && error.message ? error.message : '未知错误'}`); }
-    if (!pdf || typeof pdf.getBuffer !== 'function') throw new Error('PDF 生成器没有提供 getBuffer()，未能生成文件。');
+    catch (error) { throw new Error(t("PDF 文档构建失败：{0}", error && error.message ? error.message : t("未知错误"))); }
+    if (!pdf || typeof pdf.getBuffer !== 'function') throw new Error(t("PDF 生成器没有提供 getBuffer()，未能生成文件。"));
     let buffer;
     try { buffer = await pdf.getBuffer(); }
-    catch (error) { throw new Error(`PDF 文件生成失败：${error && error.message ? error.message : '未知错误'}`); }
+    catch (error) { throw new Error(t("PDF 文件生成失败：{0}", error && error.message ? error.message : t("未知错误"))); }
     if (buffer instanceof ArrayBuffer) return new Uint8Array(buffer);
     if (ArrayBuffer.isView(buffer)) return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength).slice();
-    throw new Error('PDF 生成器返回了无效的文件数据。');
+    throw new Error(t("PDF 生成器返回了无效的文件数据。"));
   }
 
   api.pdfDefinition = (options) => buildPdfDefinition(options);

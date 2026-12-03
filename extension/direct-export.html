@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="zh-Hans">
+<html lang="en">
 <head>
+  <script src="src/locales.generated.js" defer></script>
+  <script src="src/i18n.js" defer></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>AI Conversation Exporter · Direct Export</title>
+  <title data-i18n="AI 对话导出器 · 直接导出">AI Conversation Exporter · Direct Export</title>
   <script src="src/export-settings.js" defer></script>
   <link rel="stylesheet" href="styles/reader.css">
   <link rel="stylesheet" href="styles/direct-export.css">
@@ -27,7 +29,7 @@
 </head>
 <body>
   <main class="paper-stage" id="paper-stage">
-    <article class="paper" aria-label="Export document">
+    <article class="paper" aria-label="Export document" data-i18n-aria-label="导出文档">
       <div class="paper-content" id="preview-content"></div>
     </article>
   </main>

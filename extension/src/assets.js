@@ -1,11 +1,12 @@
 ((root) => {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
   const api = root.GptExporter || (root.GptExporter = {});
   const MAX_TOTAL_BYTES = 40 * 1024 * 1024;
   const MAX_CONCURRENT_FETCHES = 2;
   const LOAD_BUDGET = 90000;
-  const BUDGET_ERROR = '本次媒体超过 40 MB 内存预算。';
-  const TIME_ERROR = '本次媒体读取达到 90 秒预算，请单独选择未完成的消息后重试。';
+  const BUDGET_ERROR = "本次媒体超过 40 MB 内存预算。";
+  const TIME_ERROR = "本次媒体读取达到 90 秒预算，请单独选择未完成的消息后重试。";
   const inFlight = new WeakMap();
   const cacheUsage = new WeakMap();
   const fetchQueue = [];
@@ -33,15 +34,15 @@
     const request = new Promise((resolve, reject) => {
       fetchQueue.push(async () => {
         try {
-          if (Date.now() >= deadline) throw new Error(TIME_ERROR);
+          if (Date.now() >= deadline) throw new Error(t(TIME_ERROR));
           const response = await root.chrome.runtime.sendMessage({
             type: 'GPT_EXPORTER_ASSET',
             exportId,
             assetId: asset.id
           });
-          if (!response?.ok) throw new Error(response?.error || '无法取得附件。');
+          if (!response?.ok) throw new Error(response?.error || t("无法取得附件。"));
           if (typeof response.asset?.dataUrl !== 'string' || !/^data:[^,]+;base64,/.test(response.asset.dataUrl)) {
-            throw new Error('媒体响应格式无效。');
+            throw new Error(t("媒体响应格式无效。"));
           }
           resolve(response.asset);
         } catch (error) {
@@ -72,13 +73,13 @@
     const pending = [];
     let budgetTimer;
     const budgetExpired = new Promise(resolve => {
-      budgetTimer = root.setTimeout(() => resolve({error: new Error(TIME_ERROR)}), LOAD_BUDGET);
+      budgetTimer = root.setTimeout(() => resolve({error: new Error(t(TIME_ERROR))}), LOAD_BUDGET);
     });
 
     async function prepare(asset) {
       if (isReady(asset) || options.shouldLoad?.(asset) === false) return {};
-      if (Date.now() >= deadline) return {error: new Error(TIME_ERROR)};
-      if (usage.bytes + initialBytes >= MAX_TOTAL_BYTES) return {error: new Error(BUDGET_ERROR)};
+      if (Date.now() >= deadline) return {error: new Error(t(TIME_ERROR))};
+      if (usage.bytes + initialBytes >= MAX_TOTAL_BYTES) return {error: new Error(t(BUDGET_ERROR))};
       try {
         const fetched = fetchAsset(model.exportId, asset, deadline).then(media => ({media}));
         return await Promise.race([fetched, budgetExpired]);
@@ -101,7 +102,7 @@
             delete asset.error;
           } else if (media || error) {
             asset.status = 'unavailable';
-            asset.error = media ? BUDGET_ERROR : error.message || '读取失败';
+            asset.error = media ? t(BUDGET_ERROR) : error.message || t("读取失败");
           }
         }
         options.onProgress?.({completed: index + 1, total: assets.length, name: asset.name, status: asset.status, asset});

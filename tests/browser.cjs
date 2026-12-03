@@ -33,6 +33,8 @@ const fixture = `<!doctype html><html><head><meta charset="utf-8"><title>浏览�
       else { unexpectedNetwork.push(url.origin); await route.abort(); }
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const extensionId = new URL(worker.url()).hostname;
     const base = 'chrome-extension://' + extensionId + '/';
     const chat = await context.newPage();

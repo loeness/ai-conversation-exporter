@@ -189,7 +189,7 @@ body[data-theme="dark"] {
 .format-label { color: var(--ink-faint); font-size: 11px; font-weight: 650; }
 .format-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .format-button { display: inline-flex; min-height: 31px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink-soft); background: var(--surface); font-size: 10px; }
-.format-button span { color: var(--accent); font: 10px ui-monospace, monospace; }
+.format-button span:not([data-i18n]) { color: var(--accent); font: 10px ui-monospace, monospace; }
 .format-button:hover { border-color: var(--accent); color: var(--accent-dark); background: var(--accent-wash); }
 .format-footnote { margin-left: auto; color: var(--ink-faint); font-size: 10px; white-space: nowrap; }
 .status-line { margin: 12px 28px 0; padding: 9px 12px; border: 1px solid #c9dfd4; border-radius: 8px; color: #2c6250; background: #edf6f0; font-size: 11px; }

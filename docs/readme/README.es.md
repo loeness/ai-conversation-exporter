@@ -23,7 +23,9 @@ Convierte conversaciones de IA en PDF bien maquetados y archivos reutilizables. 
 
 **2.** Vista previa del PDF real: ajusta el tamaño de letra, la densidad, el papel y la orientación antes de descargarlo.
 
-*Capturas de la extensión ejecutada en Chromium con una conversación sintética. La interfaz de la extensión está en chino.*
+*Capturas de la extensión ejecutada en Chromium con una conversación sintética.*
+
+La interfaz está en inglés de forma predeterminada. Puedes cambiar el idioma desde el menú **Language** de la extensión. Las capturas muestran la interfaz en inglés.
 
 ## Funciones principales
 
@@ -42,7 +44,7 @@ Se requiere Chrome o Edge basado en Chromium 114 o posterior. No hace falta Node
    ```
 
 2. Abre `chrome://extensions` o `edge://extensions`, activa el modo de desarrollador y selecciona **Cargar descomprimida**. Elige la carpeta `extension/` del repositorio.
-3. Recarga la página de la conversación. **SELECT** abre el lector; **All**, **Questions** y **Answers** descargan directamente un PDF con el diseño predeterminado.
+3. Recarga la página de la conversación. **Seleccionar** abre el lector; **Todo**, **Preguntas** y **Respuestas** descargan directamente un PDF con el diseño predeterminado.
 
 ## Privacidad y límites
 

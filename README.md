@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://github.com/loeness/GptExporter/actions/workflows/check.yml"><img src="https://github.com/loeness/GptExporter/actions/workflows/check.yml/badge.svg" alt="Source checks"></a>
-  <a href="LICENSE">MIT license</a> · <a href="#version-history">v1.5.1</a> · Chrome &amp; Edge
+  <a href="LICENSE">MIT license</a> · <a href="#version-history">v1.6.0</a> · Chrome &amp; Edge
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ GptExporter is a local-first browser extension. Choose the messages you want, ad
 
 **2. Tune the PDF before saving.** Adjust typography and spacing over the real paginated document. Download saves the same file you previewed.
 
-*Captured from the unpacked extension running locally in Chromium with a synthetic cache-performance conversation. The documentation is translated; the extension UI shown here is in Chinese.*
+*Captured from the unpacked extension running locally in Chromium with a synthetic cache-performance conversation. The screenshots show the default English interface.*
 
 ## What it does
 
@@ -54,7 +54,7 @@ GptExporter is a local-first browser extension. Choose the messages you want, ad
 | **PDF layout** | Set body text to 8–13 pt, choose compact, standard, or roomy spacing, and select A4 or Letter in portrait or landscape. Text remains searchable. |
 | **Math and diagrams** | Export typeset formulas, supported SVG and Mermaid, code blocks, and text diagrams. Supported charts and interactive widgets become static images; a widget keeps its saved or default state. |
 | **Message selection** | Export individual messages or the selected conversation. When ChatGPT returns a structured conversation tree, switch branches or inspect all returned branches. |
-| **Quick PDF** | Open the menu beside **SELECT** and click **All**, **Questions** (user messages), or **Answers** (assistant messages) to download using the default layout. |
+| **Quick PDF** | Open the menu beside **Select** and click **All**, **Questions** (user messages), or **Answers** (assistant messages) to download using the default layout. |
 | **Reusable formats** | Export to PDF, Markdown, HTML, TXT, JSON, or CSV. Offline HTML can include images and diagrams; Markdown and JSON preserve available formula and Mermaid source. |
 | **Manual capture** | If a widget cannot be converted automatically, select its visible area and save the current frame. This also works for visible Canvas content and embedded pages. |
 
@@ -69,7 +69,9 @@ GptExporter is a local-first browser extension. Choose the messages you want, ad
    ```
 
 2. Open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, and choose **Load unpacked**. Select the repository’s **`extension/`** folder.
-3. Refresh an open conversation on a supported site and click **SELECT**. Choose your messages and format. For PDF, adjust the preview and then download.
+3. Refresh an open conversation on a supported site and click **Select**. Choose your messages and format. For PDF, adjust the preview and then download.
+
+To change the interface language, open the extension from the browser toolbar and use **Export settings → Language**. English is the default; all eight README languages are available. This setting changes the interface, not the original conversation content.
 
 To update an unpacked installation, run `git pull --ff-only` in the checkout. Reload the extension from the browser’s extensions page and refresh the conversation tab.
 
@@ -82,7 +84,7 @@ To update an unpacked installation, run `git pull --ff-only` in the checkout. Re
 
 See the [platform matrix](docs/platforms.md) for supported domains and details. GptExporter is not an account-wide backup. It cannot recover deleted or inaccessible messages, expired attachments, or every interactive widget.
 
-PDF includes compatible standalone SVG and Mermaid by default. Supported Mermaid types include flowcharts, sequence, class, state, and Gantt diagrams. Mermaid `timeline` blocks are excluded. For an unsupported widget, open the toolbar popup on the source tab and use **采集图表和演示** (capture charts and demos) → **保存当前帧** (save current frame).
+PDF includes compatible standalone SVG and Mermaid by default. Supported Mermaid types include flowcharts, sequence, class, state, and Gantt diagrams. Mermaid `timeline` blocks are excluded. For an unsupported widget, open the toolbar popup on the source tab and use **Capture charts and demos** → **Save current frame**.
 
 ## Privacy
 
@@ -92,6 +94,7 @@ Rendering, file generation, and manual cropping run in the browser. There is no 
 
 | Version | Highlights |
 | --- | --- |
+| **1.6.0** | English by default, with eight interface languages in the extension settings. The choice is saved locally and applied to the launcher, reader, PDF preview, and capture panel. |
 | **1.5.1** | Standalone SVG in the reader; broader SVG, Mermaid, and native-chart support in PDF; reliable quick export for supported visual cards; better pagination for short comparisons; aligned monospaced diagrams; three mixed visual stress rounds. |
 | **1.5.0** | Automatic preview of selected ChatGPT images; chat layout and filtering for PDF; toolbar export preferences and optional copying for non-PDF formats. |
 | **1.4.2** | Renamed the extension to AI Conversation Exporter. |
@@ -117,6 +120,7 @@ Browser tests use a separate Playwright Chromium profile and synthetic conversat
 ```sh
 npx playwright install chromium
 python -m pip install pypdf pypdfium2 pillow
+npm run test:i18n
 npm run test:visual-stress
 node scripts/capture-readme.cjs
 ```

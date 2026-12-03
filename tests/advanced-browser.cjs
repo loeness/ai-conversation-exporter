@@ -144,7 +144,9 @@ function isPdfFile(file){
       if(url.pathname==='/backend-api/f/conversation')return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({conversation_id:TID})+'\n\ndata: [DONE]\n\n'});
       return route.fulfill({contentType:'text/html;charset=utf-8',body:html});
     });
-    const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+    const worker = context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const base='chrome-extension://'+new URL(worker.url()).hostname+'/';
     const scratch=await context.newPage();
     const imageData=await scratch.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=240;canvas.height=100;const g=canvas.getContext('2d');g.fillStyle='#e7f2ec';g.fillRect(0,0,240,100);g.fillStyle='#286852';g.fillRect(20,20,90,60);g.fillStyle='#89ad7e';g.fillRect(130,20,90,60);return canvas.toDataURL('image/png');});

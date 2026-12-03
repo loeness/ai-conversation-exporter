@@ -1,4 +1,5 @@
 'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 const SETTINGS_KEY = 'gptExporter.exportSettings';
 const DEFAULT_SETTINGS = Object.freeze({
   showToolbarButton: true,
@@ -122,12 +123,12 @@ async function loadSettings() {
     settings = normalizeSettings(result?.[SETTINGS_KEY]);
     renderSettings();
     if (settings.includeUserEmail && settings.userEmail && !validEmail(settings.userEmail)) {
-      setSettingsStatus('已保存的邮箱格式无效，请修正后再保存。', 'error');
+      setSettingsStatus(t("已保存的邮箱格式无效，请修正后再保存。"), 'error');
     }
   } catch (_) {
     settings = {...DEFAULT_SETTINGS};
     renderSettings();
-    setSettingsStatus('设置读取失败，当前使用默认值。', 'error');
+    setSettingsStatus(t("设置读取失败，当前使用默认值。"), 'error');
   }
 }
 
@@ -146,21 +147,52 @@ function persistSettings() {
   settings = readSettingsFromForm();
   renderSettings();
   if (settings.includeUserEmail && settings.userEmail && !validEmail(settings.userEmail)) {
-    setSettingsStatus('请输入有效的邮箱地址，或关闭邮箱选项。', 'error');
+    setSettingsStatus(t("请输入有效的邮箱地址，或关闭邮箱选项。"), 'error');
     return Promise.resolve();
   }
   const local = storageArea();
   if (!local) return Promise.resolve();
   const snapshot = {...settings};
   saveQueue = saveQueue.then(() => local.set({[SETTINGS_KEY]: snapshot})).then(() => {
-    setSettingsStatus('设置已保存。');
+    setSettingsStatus(t("设置已保存。"));
   }).catch(() => {
-    setSettingsStatus('设置未能保存，请重试。', 'error');
+    setSettingsStatus(t("设置未能保存，请重试。"), 'error');
   });
   return saveQueue;
 }
 
-const settingsReady = loadSettings();
+const locale = globalThis.GptExporter?.i18n;
+const languageSelect = document.getElementById('interface-language');
+function refreshLanguage() {
+  locale.apply(document);
+  languageSelect.value = locale.language;
+  document.getElementById('visual-capture-status').textContent = '';
+}
+if (languageSelect && locale) {
+  for (const [code, name] of Object.entries(locale.languages)) {
+    const option = document.createElement('option');
+    option.value = code;
+    option.lang = code;
+    option.textContent = name;
+    languageSelect.append(option);
+  }
+  languageSelect.disabled = true;
+  locale.subscribe(refreshLanguage);
+  languageSelect.addEventListener('change', async () => {
+    languageSelect.disabled = true;
+    try {
+      await locale.set(languageSelect.value);
+      setSettingsStatus(t("语言切换成功。"));
+    } catch (_) {
+      refreshLanguage();
+      setSettingsStatus(t("语言偏好未能保存，请重试。"), "error");
+    } finally { languageSelect.disabled = false; }
+  });
+}
+const settingsReady = (locale?.ready || Promise.resolve()).then(() => {
+  if (languageSelect && locale) { refreshLanguage(); languageSelect.disabled = false; }
+  return loadSettings();
+});
 for (const input of document.querySelectorAll('[data-setting]')) {
   input.addEventListener('change', () => { void settingsReady.then(persistSettings); });
   if (['customFilenamePrefix', 'userName', 'userEmail'].includes(input.dataset.setting)) {
@@ -186,7 +218,7 @@ document.getElementById('start-visual-capture')?.addEventListener('click', async
   try {
     const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
     if (tab?.id == null) {
-      status.textContent = '请先打开受支持的对话。';
+      status.textContent = t("请先打开受支持的对话。");
       return;
     }
     const result = await chrome.tabs.sendMessage(tab.id, {type: 'GPT_EXPORTER_START_VISUAL_CAPTURE'}, {frameId: 0});
@@ -194,9 +226,9 @@ document.getElementById('start-visual-capture')?.addEventListener('click', async
       window.close();
       return;
     }
-    status.textContent = '无法开始采集。请确认已打开受支持的对话，然后刷新页面重试。';
+    status.textContent = t("无法开始采集。请确认已打开受支持的对话，然后刷新页面重试。");
   } catch (_) {
-    status.textContent = '请先打开受支持的对话。如果已打开，请刷新页面后重试。';
+    status.textContent = t("请先打开受支持的对话。如果已打开，请刷新页面后重试。");
   } finally {
     button.disabled = false;
   }
@@ -207,8 +239,8 @@ document.getElementById('open-download-settings')?.addEventListener('click', asy
   button.disabled = true;
   try {
     await chrome.tabs.create({url:'chrome://settings/downloads'});
-    setSettingsStatus('已打开浏览器下载设置。');
+    setSettingsStatus(t("已打开浏览器下载设置。"));
   } catch (_) {
-    setSettingsStatus('无法打开下载设置，请从浏览器菜单进入“设置 → 下载内容”。', 'error');
+    setSettingsStatus(t("无法打开下载设置，请从浏览器菜单进入“设置 → 下载内容”。"), 'error');
   } finally { button.disabled = false; }
 });

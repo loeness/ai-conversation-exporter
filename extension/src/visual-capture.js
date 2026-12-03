@@ -1,5 +1,6 @@
 (function attachVisualCapture(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   const MAX_FRAMES = 24;
@@ -49,13 +50,13 @@
   }
 
   function update(current) {
-    current.count.textContent = `已保存 ${frames.length} / ${MAX_FRAMES} 帧`;
+    current.count.textContent = t("已保存 {0} / {1} 帧", frames.length, MAX_FRAMES);
     current.save.disabled = !current.region || current.selecting || current.recording || pending;
     current.record.disabled = !current.recording && (!current.region || current.selecting || pending);
-    current.record.textContent = current.recording ? '停止录制' : '录制步骤';
+    current.record.textContent = current.recording ? t("停止录制") : t("录制步骤");
     current.undo.disabled = !frames.length || current.recording;
     current.clear.disabled = !frames.length || current.recording;
-    current.select.textContent = current.selecting ? '取消框选' : (current.region ? '重新框选' : '框选区域');
+    current.select.textContent = current.selecting ? t("取消框选") : (current.region ? t("重新框选") : t("框选区域"));
   }
 
   function showRegion(current, region) {
@@ -113,7 +114,7 @@
     syncRoute();
     if (view !== current || current.revision !== revision || document.hidden) return false;
     if (current.anchor === (api.captureBranchAnchor?.(document) || '')) return true;
-    forgetRegion('当前对话的消息或分支已变化，请重新框选。');
+    forgetRegion(t("当前对话的消息或分支已变化，请重新框选。"));
     return false;
   }
 
@@ -123,7 +124,7 @@
       return await Promise.race([
         root.chrome.runtime.sendMessage({ type: 'GPT_EXPORTER_CAPTURE_REGION', url: root.location.href, region }),
         new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error('截图超时，请重试。')), CAPTURE_TIMEOUT);
+          timer = setTimeout(() => reject(new Error(t("截图超时，请重试。"))), CAPTURE_TIMEOUT);
         })
       ]);
     } finally {
@@ -144,7 +145,7 @@
       const region = current.region;
       const { viewportWidth, viewportHeight } = viewport();
       if (region.viewportWidth !== viewportWidth || region.viewportHeight !== viewportHeight) {
-        forgetRegion('窗口大小已变化，请重新框选。');
+        forgetRegion(t("窗口大小已变化，请重新框选。"));
         return;
       }
       const panel = current.panel.getBoundingClientRect();
@@ -160,17 +161,17 @@
       lastRequest = Date.now();
       const response = await requestCapture({ ...region, devicePixelRatio: root.devicePixelRatio });
       if (!isCurrent(current, revision)) return;
-      if (!response?.ok) throw new Error(response?.error || '截图失败，请重试。');
+      if (!response?.ok) throw new Error(response?.error || t("截图失败，请重试。"));
       if (typeof response.dataUrl !== 'string' || !response.dataUrl.startsWith('data:image/png;base64,') ||
           !Number.isSafeInteger(response.size) || response.size <= 0) {
-        throw new Error('截图数据无效，请重试。');
+        throw new Error(t("截图数据无效，请重试。"));
       }
       return response;
     } catch (error) {
       if (isCurrent(current, revision)) {
         stopRecording(current);
-        const message = error?.message || '截图失败，请重试。';
-        status(/选区过小|像素.*上限/.test(message) ? `${message} 请重新框选并调整区域大小。` : message);
+        const message = error?.message || t("截图失败，请重试。");
+        status(message);
       }
     } finally {
       restoreLauncher();
@@ -192,7 +193,7 @@
     if (frames.length >= MAX_FRAMES || bytes + response.size > MAX_BYTES) return 'limit';
     frames.push({
       id: `visual-capture-${root.crypto.randomUUID()}`,
-      name: `可视化截图 ${frames.length + 1}.png`,
+      name: t("可视化截图 {0}.png", frames.length + 1),
       dataUrl: response.dataUrl, mimeType: 'image/png', size: response.size, anchor
     });
     return 'saved';
@@ -202,12 +203,12 @@
     const result = save(current.anchor, response);
     if (result === 'limit') {
       stopRecording(current);
-      status('已达到 24 帧或 24 MiB 上限。可撤销最后一帧或清空后再试。');
+      status(t("已达到 24 帧或 24 MiB 上限。可撤销最后一帧或清空后再试。"));
     } else if (!current.recording) {
-      status(result === 'saved' ? '已保存当前帧。' : '相同画面已保存。');
+      status(result === 'saved' ? t("已保存当前帧。") : t("相同画面已保存。"));
     } else if (frames.length === MAX_FRAMES) {
       stopRecording(current);
-      status('已保存 24 帧，录制已停止。');
+      status(t("已保存 24 帧，录制已停止。"));
       return 'limit';
     }
     update(current);
@@ -216,7 +217,7 @@
 
   async function captureOnce(current) {
     const revision = current.revision;
-    status('正在截图…');
+    status(t("正在截图…"));
     const response = await capture(current, revision);
     if (response && isCurrent(current, revision)) saveFrame(current, response);
   }
@@ -239,7 +240,7 @@
     if (!document.hidden || !view) return;
     stopRecording(view);
     if (view.selecting) setSelecting(view, false);
-    status('页面已切换。返回后可继续截图或重新开始录制。');
+    status(t("页面已切换。返回后可继续截图或重新开始录制。"));
   }
 
   function onScroll(event) {
@@ -250,7 +251,7 @@
       if (rect.right <= region.x || rect.bottom <= region.y ||
           rect.left >= region.x + region.width || rect.top >= region.y + region.height) return;
     }
-    forgetRegion('页面滚动后，请重新框选。');
+    forgetRegion(t("页面滚动后，请重新框选。"));
   }
 
   function watchPage() {
@@ -259,7 +260,7 @@
     root.addEventListener('popstate', syncRoute);
     root.addEventListener('hashchange', syncRoute);
     root.navigation?.addEventListener('currententrychange', syncRoute);
-    root.addEventListener('resize', () => forgetRegion('窗口大小已变化，请重新框选。'));
+    root.addEventListener('resize', () => forgetRegion(t("窗口大小已变化，请重新框选。")));
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     root.addEventListener('pagehide', () => {
       close();
@@ -270,7 +271,7 @@
       if (event.key !== 'Escape' || !view?.selecting) return;
       event.preventDefault();
       setSelecting(view, false);
-      status('已取消框选。');
+      status(t("已取消框选。"));
     });
   }
 
@@ -301,27 +302,29 @@
       <div id="outline" hidden></div>
       <section id="panel" aria-label="可视化截图">
         <header><strong>可视化截图</strong><div class="actions">
-          <button id="move" type="button">移至顶部</button>
-          <button id="close" type="button">关闭</button>
+          <button id="move" type="button" data-i18n="移至顶部">Move to top</button>
+          <button id="close" type="button" data-i18n="关闭">Close</button>
         </div></header>
-        <p>先拖选图表或演示区域，再操作源页面。录制会保存初始和稳定变化的画面。动画可手动保存。</p>
+        <p data-i18n="先拖选图表或演示区域，再操作源页面。录制会保存初始和稳定变化的画面。动画可手动保存。">Drag to select a chart or demo, then interact with the page. Recording saves the first frame and stable changes. Save animations manually.</p>
         <div class="actions">
-          <button id="select" type="button">框选区域</button>
-          <button id="save" type="button">保存当前帧</button>
-          <button id="record" type="button">录制步骤</button>
+          <button id="select" type="button" data-i18n="框选区域">Select region</button>
+          <button id="save" type="button" data-i18n="保存当前帧">Save current frame</button>
+          <button id="record" type="button" data-i18n="录制步骤">Record steps</button>
         </div>
         <p id="status" role="status"></p>
         <footer><span id="count"></span><div class="actions">
-          <button id="undo" type="button">撤销</button>
-          <button id="clear" type="button">清空</button>
+          <button id="undo" type="button" data-i18n="撤销">Undo</button>
+          <button id="clear" type="button" data-i18n="清空">Clear</button>
         </div></footer>
-        <p>最多 24 帧，共 24 MiB。保持对话页打开，然后用 SELECT 导出。</p>
+        <p data-i18n="最多 24 帧，共 24 MiB。保持对话页打开，然后用选择按钮导出。">Up to 24 frames or 24 MiB. Keep this tab open, then use the Select button to export.</p>
       </section>
     `;
     const current = { host, launcher, region: null, revision: 0, recording: false, selecting: false };
     for (const id of ['panel', 'selector', 'outline', 'status', 'count', 'select', 'save', 'record', 'undo', 'clear']) {
       current[id] = shadow.getElementById(id);
     }
+    api.i18n?.apply(shadow);
+    host.lang = api.i18n?.language || "en";
     const selector = current.selector;
     selector.addEventListener('pointerdown', event => {
       if (!event.isTrusted || event.button !== 0 || current.dragStart) return;
@@ -338,13 +341,13 @@
       current.dragStart = null;
       if (region.width < MIN_SIDE || region.height < MIN_SIDE) {
         showRegion(current, current.region);
-        status('框选范围太小，请重新拖选。');
+        status(t("框选范围太小，请重新拖选。"));
         return;
       }
       current.region = region;
       current.anchor = api.captureBranchAnchor?.(document) || '';
       setSelecting(current, false);
-      status('区域已选定。可操作页面，然后保存或录制。');
+      status(t("区域已选定。可操作页面，然后保存或录制。"));
     });
     selector.addEventListener('lostpointercapture', event => {
       if (current.dragStart?.pointerId !== event.pointerId) return;
@@ -354,12 +357,12 @@
     shadow.getElementById('close').addEventListener('click', close);
     shadow.getElementById('move').addEventListener('click', event => {
       const atTop = shadow.getElementById('panel').classList.toggle('at-top');
-      event.currentTarget.textContent = atTop ? '移至底部' : '移至顶部';
+      event.currentTarget.textContent = atTop ? t("移至底部") : t("移至顶部");
     });
     current.select.addEventListener('click', () => {
       stopRecording(current);
       setSelecting(current, !current.selecting);
-      status(current.selecting ? '拖动鼠标框选要保存的区域。' : '已取消框选。');
+      status(current.selecting ? t("拖动鼠标框选要保存的区域。") : t("已取消框选。"));
     });
     current.save.addEventListener('click', event => {
       if (event.isTrusted) void captureOnce(current);
@@ -368,32 +371,39 @@
       if (!event.isTrusted) return;
       if (current.recording) {
         stopRecording(current);
-        status('已停止录制。');
+        status(t("已停止录制。"));
       } else {
         current.recording = true;
         current.deadline = setTimeout(() => {
           stopRecording(current);
-          status('已录制两分钟。可以继续录制或导出已保存的画面。');
+          status(t("已录制两分钟。可以继续录制或导出已保存的画面。"));
         }, RECORDING_TIMEOUT);
         update(current);
-        status('正在录制。每步停留约 2 秒，看到计数增加后再继续。');
+        status(t("正在录制。每步停留约 2 秒，看到计数增加后再继续。"));
         record(current, current.revision, true);
       }
     });
     current.undo.addEventListener('click', () => {
       current.revision++;
       frames.pop();
-      status('已撤销最后一帧。');
+      status(t("已撤销最后一帧。"));
       update(current);
     });
     current.clear.addEventListener('click', () => {
       current.revision++;
       frames = [];
-      status('已清空截图。');
+      status(t("已清空截图。"));
       update(current);
     });
     return current;
   }
+
+  api.i18n?.subscribe(language => {
+    if (!view) return;
+    view.host.lang = language;
+    api.i18n.apply(view.host.shadowRoot);
+    update(view);
+  });
 
   api.visualCapture = {
     start({ launcher } = {}) {
@@ -402,7 +412,7 @@
       if (!view) {
         view = buildView(launcher);
         document.documentElement.appendChild(view.host);
-        status('点击框选区域开始。');
+        status(t("点击框选区域开始。"));
         update(view);
       }
       return { ok: true };

@@ -1,9 +1,10 @@
 (function attachGptExporterDataCharts(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   const ATTRIBUTE = 'data-ge-data-chart';
-  const UNAVAILABLE = '图表不可用。';
+  const UNAVAILABLE = "图表不可用。";
   const MAX_PAYLOAD = 65536;
   const MAX_POINTS = 60;
   const MAX_SERIES = 4;
@@ -14,7 +15,7 @@
   const DASHES = [[], [10, 5], [3, 4], [12, 4, 3, 4]];
   const PIE_COLORS = [...COLORS, '#087e8b', '#ba5790', '#847500', '#534083',
     '#65748c', '#c46449', '#31814c', '#986d4e'];
-  const TITLES = { line: '折线图', bar: '柱状图', pie: '饼图', scatter: '散点图' };
+  const TITLES = { line: "折线图", bar: "柱状图", pie: "饼图", scatter: "散点图" };
 
   function parseJson(value) {
     if (typeof value !== 'string' || value.length > MAX_PAYLOAD) return null;
@@ -108,8 +109,8 @@
   function dataChartPlaceholder(payload) {
     const spec = normalizePayload(payload);
     return spec
-      ? '<span class="ge-data-chart-source" ' + ATTRIBUTE + '="' + escapeAttribute(JSON.stringify(spec)) + '">' + UNAVAILABLE + '</span>'
-      : '<span class="ge-data-chart-unavailable">' + UNAVAILABLE + '</span>';
+      ? '<span class="ge-data-chart-source" ' + ATTRIBUTE + '="' + escapeAttribute(JSON.stringify(spec)) + '">' + t(UNAVAILABLE) + '</span>'
+      : '<span class="ge-data-chart-unavailable">' + t(UNAVAILABLE) + '</span>';
   }
 
   function domain(values, lower, upper, includeZero = false) {
@@ -362,7 +363,7 @@
     image.src = png;
     const caption = document.createElement('figcaption');
     const axes = [spec.xLabel, spec.yLabel].filter(Boolean).join(' / ');
-    caption.textContent = [spec.title, TITLES[spec.type] + '（' + axes + '）', spec.labels.join('、')].filter(Boolean).join(' · ');
+    caption.textContent = [spec.title, t(TITLES[spec.type]) + '（' + axes + '）', spec.labels.join('、')].filter(Boolean).join(' · ');
     image.alt = caption.textContent;
     if (spec.points.length * spec.labels.length <= 24) {
       image.alt += '。' + spec.points.map(([label, ...values]) => label + '：' + values.join('、')).join('；');
@@ -377,7 +378,7 @@
       const document = placeholder.ownerDocument;
       const figure = createDataChartFigure(document, parseJson(placeholder.getAttribute(ATTRIBUTE)));
       if (!figure) {
-        placeholder.replaceWith(document.createTextNode(UNAVAILABLE));
+        placeholder.replaceWith(document.createTextNode(t(UNAVAILABLE)));
         continue;
       }
       const paragraph = placeholder.closest('p');

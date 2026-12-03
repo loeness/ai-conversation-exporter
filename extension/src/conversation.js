@@ -1,5 +1,6 @@
 ((root) => {
   "use strict";
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const namespace = root.GptExporter || (root.GptExporter = {});
   if (typeof namespace.extractConversation === "function") return;
@@ -472,10 +473,10 @@
 
   function extractConversation(doc, pageUrl) {
     const sourceDocument = doc && doc.nodeType === 9 ? doc : null;
-    const warnings = [HISTORY_WARNING];
+    const warnings = [t(HISTORY_WARNING)];
     const messages = [];
     if (!sourceDocument) {
-      warnings.push("无法读取对话文档，因此没有提取任何消息。");
+      warnings.push(t("无法读取对话文档，因此没有提取任何消息。"));
       return {
         schemaVersion: 1,
         title: "ChatGPT conversation",
@@ -508,7 +509,7 @@
         html: stripCitationMarkers(safeHtmlNode(content, sourceDocument, false), candidate.role)
       });
     }
-    if (!messages.length) warnings.push("主对话 DOM 中没有找到已加载的消息。");
+    if (!messages.length) warnings.push(t("主对话 DOM 中没有找到已加载的消息。"));
 
     let resolvedUrl = String(pageUrl || "");
     if (!resolvedUrl && sourceDocument.location && sourceDocument.location.href) resolvedUrl = sourceDocument.location.href;

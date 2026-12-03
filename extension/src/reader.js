@@ -1,9 +1,10 @@
 (function startReader(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const PREF_KEY = 'gptExporter.reader.preferences';
   const VALID_ROLES = new Set(['user', 'assistant', 'system', 'tool']);
-  const ROLE_LABELS = { user: 'User', assistant: 'Assistant', system: 'System', tool: 'Tool' };
+  const ROLE_LABELS = { user: '用户', assistant: '助手', system: '系统', tool: '工具' };
   const els = {};
   let activePdfPreview = null;
   const state = {
@@ -63,7 +64,7 @@
         state.preferences.theme = saved.theme === 'dark' ? 'dark' : 'light';
       }
     } catch (_) {
-      showStatus('偏好设置读取失败，当前使用默认显示设置。', 'error');
+      showStatus(t("偏好设置读取失败，当前使用默认显示设置。"), 'error');
     }
   }
 
@@ -78,66 +79,67 @@
         }
       });
     } catch (_) {
-      showStatus('显示偏好未能保存；本次阅读仍可继续。', 'error');
+      showStatus(t("显示偏好未能保存；本次阅读仍可继续。"), 'error');
     }
   }
 
   function makeDemoConversation() {
     const now = new Date().toISOString();
+    const sampleInChinese = root.GptExporter.i18n?.language === "zh-CN";
     return {
       schemaVersion: 1,
-      title: '一份关于好问题的示例对话',
+      title: t("一份关于好问题的示例对话"),
       url: 'https://chatgpt.com/c/demo-conversation',
       exportedAt: now,
-      warnings: ['仅展示当前已加载的消息；未加载的历史内容不在此示例中。'],
+      warnings: [t("仅展示当前已加载的消息；未加载的历史内容不在此示例中。")],
       messages: [
         {
           id: 'demo-user-1', role: 'user',
-          markdown: '请用三个要点说明，怎样提出一个更容易得到好答案的问题？',
-          text: '请用三个要点说明，怎样提出一个更容易得到好答案的问题？',
-          html: '<p>请用三个要点说明，怎样提出一个更容易得到好答案的问题？</p>'
+          markdown: sampleInChinese ? '请用三个要点说明，怎样提出一个更容易得到好答案的问题？' : 'How do I ask a question that gets a useful answer?',
+          text: sampleInChinese ? '请用三个要点说明，怎样提出一个更容易得到好答案的问题？' : 'How do I ask a question that gets a useful answer?',
+          html: sampleInChinese ? '<p>请用三个要点说明，怎样提出一个更容易得到好答案的问题？</p>' : '<p>How do I ask a question that gets a useful answer?</p>'
         },
         {
           id: 'demo-assistant-1', role: 'assistant',
-          markdown: '一个清晰的问题通常包含目标、背景和边界。\n\n1. **说明目标**：先说希望完成什么。\n2. **补充背景**：只提供影响答案的关键信息。\n3. **写明边界**：说明格式、范围或时间限制。',
-          text: '一个清晰的问题通常包含目标、背景和边界。\n\n1. 说明目标：先说希望完成什么。\n2. 补充背景：只提供影响答案的关键信息。\n3. 写明边界：说明格式、范围或时间限制。',
-          html: '<p>一个清晰的问题通常包含目标、背景和边界。</p><ol><li><strong>说明目标</strong>：先说希望完成什么。</li><li><strong>补充背景</strong>：只提供影响答案的关键信息。</li><li><strong>写明边界</strong>：说明格式、范围或时间限制。</li></ol>'
+          markdown: sampleInChinese ? '一个清晰的问题通常包含目标、背景和边界。\n\n1. **说明目标**：先说希望完成什么。\n2. **补充背景**：只提供影响答案的关键信息。\n3. **写明边界**：说明格式、范围或时间限制。' : 'State your goal, give the relevant context, and specify the format or constraints.',
+          text: sampleInChinese ? '一个清晰的问题通常包含目标、背景和边界。\n\n1. 说明目标：先说希望完成什么。\n2. 补充背景：只提供影响答案的关键信息。\n3. 写明边界：说明格式、范围或时间限制。' : 'State your goal, give the relevant context, and specify the format or constraints.',
+          html: sampleInChinese ? '<p>一个清晰的问题通常包含目标、背景和边界。</p><ol><li><strong>说明目标</strong>：先说希望完成什么。</li><li><strong>补充背景</strong>：只提供影响答案的关键信息。</li><li><strong>写明边界</strong>：说明格式、范围或时间限制。</li></ol>' : '<p>State your goal, give the relevant context, and specify the format or constraints.</p>'
         },
         {
           id: 'demo-user-2', role: 'user',
-          markdown: '如果背景很多，应该怎么取舍？',
-          text: '如果背景很多，应该怎么取舍？',
-          html: '<p>如果背景很多，应该怎么取舍？</p>'
+          markdown: sampleInChinese ? '如果背景很多，应该怎么取舍？' : 'What if there is a lot of background information?',
+          text: sampleInChinese ? '如果背景很多，应该怎么取舍？' : 'What if there is a lot of background information?',
+          html: sampleInChinese ? '<p>如果背景很多，应该怎么取舍？</p>' : '<p>What if there is a lot of background information?</p>'
         },
         {
           id: 'demo-assistant-2', role: 'assistant',
-          markdown: '可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。',
-          text: '可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。',
-          html: '<p>可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。</p>'
+          markdown: sampleInChinese ? '可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。' : 'Lead with the facts that could change the answer. Put the rest in a separate note.',
+          text: sampleInChinese ? '可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。' : 'Lead with the facts that could change the answer. Put the rest in a separate note.',
+          html: sampleInChinese ? '<p>可以把问题拆成两层：先保留会改变答案的事实，再把其余材料放到补充说明里。这样读者更容易看清重点，也能在需要时继续追问。</p>' : '<p>Lead with the facts that could change the answer. Put the rest in a separate note.</p>'
         }
       ]
     };
   }
 
   function validateConversation(value) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('保存的数据为空或不是有效对象。');
-    if (![1, 2].includes(value.schemaVersion)) throw new TypeError('数据版本不受支持。');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(t("保存的数据为空或不是有效对象。"));
+    if (![1, 2].includes(value.schemaVersion)) throw new TypeError(t("数据版本不受支持。"));
     if (typeof value.title !== 'string' || typeof value.url !== 'string' || typeof value.exportedAt !== 'string') {
-      throw new TypeError('对话标题或来源信息不完整。');
+      throw new TypeError(t("对话标题或来源信息不完整。"));
     }
-    if (!Array.isArray(value.messages)) throw new TypeError('消息列表格式无效。');
-    if (value.messages.length === 0) throw new TypeError('这份对话没有可导出的已加载消息。');
+    if (!Array.isArray(value.messages)) throw new TypeError(t("消息列表格式无效。"));
+    if (value.messages.length === 0) throw new TypeError(t("这份对话没有可导出的已加载消息。"));
     const ids = new Set();
     for (const message of value.messages) {
-      if (!message || typeof message !== 'object' || !VALID_ROLES.has(message.role)) throw new TypeError('消息数据格式无效。');
-      if (typeof message.id !== 'string' || !message.id || ids.has(message.id)) throw new TypeError('消息标识缺失或重复。');
+      if (!message || typeof message !== 'object' || !VALID_ROLES.has(message.role)) throw new TypeError(t("消息数据格式无效。"));
+      if (typeof message.id !== 'string' || !message.id || ids.has(message.id)) throw new TypeError(t("消息标识缺失或重复。"));
       ids.add(message.id);
       for (const field of ['markdown', 'text', 'html']) {
-        if (typeof message[field] !== 'string') throw new TypeError('消息内容不完整。');
+        if (typeof message[field] !== 'string') throw new TypeError(t("消息内容不完整。"));
       }
     }
     if (value.warnings != null && (!Array.isArray(value.warnings) || value.warnings.some((warning) => typeof warning !== 'string'))) {
-      throw new TypeError('提示信息格式无效。');
+      throw new TypeError(t("提示信息格式无效。"));
     }
     return value;
   }
@@ -159,11 +161,11 @@
     state.hasError = true;
     if(els['branch-select'])els['branch-select'].disabled=true;
     if(els['load-media'])els['load-media'].disabled=true;
-    if(els['source-quality'])els['source-quality'].textContent='没有可用的导出记录';
-    els['message-total'].textContent = '0 条';
+    if(els['source-quality'])els['source-quality'].textContent=t("没有可用的导出记录");
+    els['message-total'].textContent = t("0 条");
     els['message-list'].replaceChildren();
     els['preview-content'].replaceChildren();
-    els['selection-count'].textContent = '已选择 0 条';
+    els['selection-count'].textContent = t("已选择 0 条");
     els['conversation-title'].value = '';
     els['message-search'].value = '';
     state.query = '';
@@ -179,7 +181,7 @@
     els['error-title'].textContent = title;
     els['error-detail'].textContent = detail;
     els['list-empty'].hidden = false;
-    els['list-empty'].textContent = '没有可用的消息';
+    els['list-empty'].textContent = t("没有可用的消息");
     els['reload-demo'].hidden = new URLSearchParams(root.location.search).get('demo') === '1';
   }
 
@@ -203,18 +205,18 @@
     }
 
     const id = params.get('id');
-    if (!id) throw new Error('缺少导出记录编号。请从扩展入口重新打开，或使用示例预览。');
+    if (!id) throw new Error(t("缺少导出记录编号。请从扩展入口重新打开，或使用示例预览。"));
     state.storageKey = `export:${id}`;
     const session = getChromeArea('session');
-    if (!session) throw new Error('当前页面无法访问扩展会话存储。请从扩展入口重新打开。');
+    if (!session) throw new Error(t("当前页面无法访问扩展会话存储。请从扩展入口重新打开。"));
     let stored;
     try {
       const result = await session.get(state.storageKey);
       stored = result && result[state.storageKey];
     } catch (_) {
-      throw new Error('读取本次导出数据失败。请返回对话页重新生成，或检查浏览器扩展状态。');
+      throw new Error(t("读取本次导出数据失败。请返回对话页重新生成，或检查浏览器扩展状态。"));
     }
-    if (!stored) throw new Error('这份导出记录已过期或不存在。请返回对话页重新生成。');
+    if (!stored) throw new Error(t("这份导出记录已过期或不存在。请返回对话页重新生成。"));
     state.conversation = validateConversation(stored);
     state.conversation.exportId = id;
   }
@@ -225,7 +227,7 @@
     return branch ? branch.messageIds.map(id => state.visibleById.get(id)).filter(Boolean) : state.visibleMessages;
   }
 
-  function initializeBranches() {
+  function initializeBranches(preserve = false) {
     const list = els['branch-select']; list.replaceChildren();
     const branches = state.conversation.branches || [];
     state.visibleMessages = root.GptExporter.filterVisibleMessages(state.conversation.messages);
@@ -233,17 +235,17 @@
     for (const branch of branches) {
       const option = root.document.createElement('option'); option.value=branch.id;
       const visibleCount = branch.messageIds.reduce((count, id) => count + Number(state.visibleById.has(id)), 0);
-      option.textContent=`${branch.label} (${visibleCount} 条)`; list.append(option);
+      option.textContent=t("{0} ({1} 条)", branch.label, visibleCount); list.append(option);
     }
-    const all = root.document.createElement('option'); all.value='__all';all.textContent='全部分支（共同消息仅一次）';list.append(all);
-    state.branchId = branches.some(branch => branch.id === state.conversation.activeBranchId) ? state.conversation.activeBranchId : '__all';
+    const all = root.document.createElement('option'); all.value='__all';all.textContent=t("全部分支（共同消息仅一次）");list.append(all);
+    if (!preserve) state.branchId = branches.some(branch => branch.id === state.conversation.activeBranchId) ? state.conversation.activeBranchId : '__all';
     list.value=state.branchId;
     const source=state.conversation.source;
     const platform=root.GptExporter.getPlatform?.(state.conversation.url);
-    const names={api:'完整对话 API',shared:'共享对话',temporary:'临时对话',dom:'已加载页面'};
-    els['source-quality'].textContent=`${platform?.label || 'AI 对话'} · ${names[source?.kind] || '页面 DOM'} · ${source?.complete ? '已读取返回的完整消息树' : '部分数据，请留意提示'} · ${branches.length || 1} 个分支`;
+    const names={api:t("完整对话 API"),shared:t("共享对话"),temporary:t("临时对话"),dom:t("已加载页面")};
+    els['source-quality'].textContent=t("{0} · {1} · {2} · {3} 个分支", platform?.label || t("AI 对话"), names[source?.kind] || t("页面 DOM"), source?.complete ? t("已读取返回的完整消息树") : t("部分数据，请留意提示"), branches.length || 1);
     els['load-media'].disabled=!(state.conversation.assets?.length);
-    els['source-caption'].textContent=source?.complete ? '消息树在本地解析，数据不经过自建服务器' : '未确认完整历史；仅导出本次实际取得的内容';
+    els['source-caption'].textContent=source?.complete ? t("消息树在本地解析，数据不经过自建服务器") : t("未确认完整历史；仅导出本次实际取得的内容");
   }
 
   function selectedMessages() {
@@ -257,7 +259,7 @@
 
   function shortText(message) {
     const text = String(message.text || message.markdown || '').trimStart().slice(0, 240).replace(/\s+/g, ' ').trim();
-    return text || '（此消息没有可预览的文字）';
+    return text || t("（此消息没有可预览的文字）");
   }
 
   function renderList() {
@@ -267,7 +269,7 @@
     const query = state.query.trim().toLocaleLowerCase();
     let visibleCount = 0;
     messages.forEach((message, index) => {
-      if (query && !`${ROLE_LABELS[message.role]} ${message.text} ${message.markdown}`.toLocaleLowerCase().includes(query)) return;
+      if (query && !`${t(ROLE_LABELS[message.role])} ${message.text} ${message.markdown}`.toLocaleLowerCase().includes(query)) return;
       visibleCount += 1;
 
       const item = root.document.createElement('li');
@@ -277,7 +279,7 @@
       const checkbox = root.document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.checked = state.selected.has(message.id);
-      checkbox.setAttribute('aria-label', `选择 ${ROLE_LABELS[message.role]} 消息 ${index + 1}`);
+      checkbox.setAttribute('aria-label', t("选择 {0} 消息 {1}", t(ROLE_LABELS[message.role]), index + 1));
       checkbox.addEventListener('change', () => {
         if (checkbox.checked) state.selected.add(message.id);
         else state.selected.delete(message.id);
@@ -290,7 +292,7 @@
       top.className = 'message-card-top';
       const role = root.document.createElement('span');
       role.className = 'role-label';
-      role.textContent = ROLE_LABELS[message.role];
+      role.textContent = t(ROLE_LABELS[message.role]);
       const number = root.document.createElement('span');
       number.className = 'message-index';
       number.textContent = String(index + 1).padStart(2, '0');
@@ -305,8 +307,8 @@
     });
     list.replaceChildren(fragment);
     els['list-empty'].hidden = visibleCount > 0;
-    els['list-empty'].textContent = '没有匹配的消息';
-    els['message-total'].textContent = `${messages.length} 条`;
+    els['list-empty'].textContent = t("没有匹配的消息");
+    els['message-total'].textContent = t("{0} 条", messages.length);
   }
 
   function renderPreview(selected = selectedMessages()) {
@@ -327,23 +329,25 @@
         includeMetadata: els['include-metadata'].checked,
         includeConversationLink: state.exportSettings.includeConversationLink !== false,
         includeMessageTimestamp: state.exportSettings.includeMessageTimestamp === true,
+        customizeRoleNames: true,
+        roleNames: Object.fromEntries(Object.entries(ROLE_LABELS).map(([role, key]) => [role, t(key)])),
         messages: selected
       });
       const stage=root.document.createElement('div');stage.innerHTML=output;
       els['preview-content'].replaceChildren(stage);
       state.renderPromise = root.GptExporter.enhanceRichContent
-        ? root.GptExporter.enhanceRichContent(stage,state.conversation).catch(error => {if(renderSequence===state.renderSequence){state.renderError=error;showStatus('富内容渲染失败：'+error.message,'error');}})
+        ? root.GptExporter.enhanceRichContent(stage,state.conversation).catch(error => {if(renderSequence===state.renderSequence){state.renderError=error;showStatus(t("富内容渲染失败：")+error.message,'error');}})
         : Promise.resolve();
     } catch (error) {
       state.renderError=error;
       els['preview-content'].replaceChildren();
-      showStatus('预览生成失败，请重新加载这份对话。', 'error');
+      showStatus(t("预览生成失败，请重新加载这份对话。"), 'error');
     }
   }
 
   function renderSelection() {
     const count = state.selected.size;
-    els['selection-count'].textContent = `已选择 ${count} 条`;
+    els['selection-count'].textContent = t("已选择 {0} 条", count);
     const selected = selectedMessages();
     state.selectedMedia = new Set(selectedAssets(selected));
     renderPreview(selected);
@@ -353,7 +357,7 @@
   function applyTheme() {
     root.document.body.dataset.theme = state.preferences.theme;
     els['theme-toggle'].setAttribute('aria-pressed', String(state.preferences.theme === 'dark'));
-    els['theme-toggle'].setAttribute('aria-label', state.preferences.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题');
+    els['theme-toggle'].setAttribute('aria-label', state.preferences.theme === 'dark' ? t("切换到浅色主题") : t("切换到深色主题"));
   }
 
   function setBusy(value) {
@@ -387,7 +391,7 @@
           if (asset) changed.add(asset);
           if (!pendingRefresh) pendingRefresh = root.setTimeout(flush, 100);
           if (state.conversation === model && (completed === 1 || completed % 4 === 0 || completed === total)) {
-            showStatus(`正在读取媒体 ${completed}/${total}…`, 'info');
+            showStatus(t("正在读取媒体 {0}/{1}…", completed, total), 'info');
           }
         }
       });
@@ -404,7 +408,7 @@
     await loadMedia(state.conversation, missing);
     for (const asset of missing) if (asset.kind === 'image') state.attemptedImages.add(asset.id);
     await state.renderPromise;
-    if (state.renderError) throw new Error('富内容未能完成渲染，本次导出已停止：' + state.renderError.message);
+    if (state.renderError) throw new Error(t("富内容未能完成渲染，本次导出已停止：") + state.renderError.message);
     return assets.filter(asset => asset.status !== 'ready').length;
   }
 
@@ -415,7 +419,7 @@
     const images = [...selection].filter(asset => asset.kind === 'image' &&
       asset.status !== 'ready' && !state.attemptedImages.has(asset.id));
     if (!images.length) return;
-    showStatus(`正在读取 ${images.length} 张图片以显示预览…`, 'info');
+    showStatus(t("正在读取 {0} 张图片以显示预览…", images.length), 'info');
     state.mediaTask = loadMedia(model, images, asset => {
       if (state.conversation !== model || !state.selectedMedia.has(asset)) return false;
       state.attemptedImages.add(asset.id);
@@ -423,9 +427,9 @@
     }).then(() => {
       if (state.conversation !== model || state.busy) return;
       const missing = images.filter(asset => state.selectedMedia.has(asset) && asset.status !== 'ready').length;
-      if (missing) showStatus(`${missing} 张图片无法读取；可保持原对话打开后点击“嵌入图片与附件”重试。`, 'error');
+      if (missing) showStatus(t("{0} 张图片无法读取；可保持原对话打开后点击“嵌入图片与附件”重试。", missing), 'error');
     }).catch(error => {
-      if (state.conversation === model) showStatus('图片预览读取失败：' + (error.message || '请重试。'), 'error');
+      if (state.conversation === model) showStatus(t("图片预览读取失败：") + (error.message || t("请重试。")), 'error');
     }).finally(() => {
       state.mediaTask = null;
       if (state.conversation === model && selection !== state.selectedMedia) preloadSelectedImages();
@@ -437,7 +441,7 @@
     const href = root.URL.createObjectURL(blob);state.blobUrls.add(href);
     const filename = root.GptExporter.exportSettings.filename(els['conversation-title'].value, result.extension, state.exportSettings);
     if (state.exportSettings.closeSelectionAfterExport) {
-      if (!root.chrome?.downloads?.download || !root.chrome.downloads.onChanged) throw new Error('此浏览器无法确认下载完成，未自动关闭预览。');
+      if (!root.chrome?.downloads?.download || !root.chrome.downloads.onChanged) throw new Error(t("此浏览器无法确认下载完成，未自动关闭预览。"));
       const id = await root.chrome.downloads.download({url:href, filename, saveAs:false, conflictAction:'uniquify'});
       await new Promise((resolve, reject) => {
         let timer;
@@ -445,11 +449,11 @@
         const inspect = item => {
           const status = typeof item.state === 'string' ? item.state : item.state?.current;
           if (status === 'complete') finish();
-          else if (status === 'interrupted' || item.error?.current) finish(new Error('下载中断，预览保持打开。'));
+          else if (status === 'interrupted' || item.error?.current) finish(new Error(t("下载中断，预览保持打开。")));
         };
         const listener = delta => { if (delta.id === id) inspect(delta); };
         root.chrome.downloads.onChanged.addListener(listener);
-        timer = root.setTimeout(() => finish(new Error('等待下载完成超时，预览保持打开。')), 90000);
+        timer = root.setTimeout(() => finish(new Error(t("等待下载完成超时，预览保持打开。"))), 90000);
         root.chrome.downloads.search({id}).then(items => { if (items.length) inspect(items[0]); }, finish);
       });
     } else {
@@ -463,17 +467,17 @@
   async function saveBlob(format) {
     if (state.busy) return;
     const messages = selectedMessages();
-    if (!messages.length) throw new Error('请先勾选至少一条消息。');
+    if (!messages.length) throw new Error(t("请先勾选至少一条消息。"));
     setBusy(true);
     try {
       let renderedHtml, failed = 0;
       if (format === 'html') {
-        showStatus('正在准备本地文档与媒体…','info');
+        showStatus(t("正在准备本地文档与媒体…"),'info');
         failed = await hydrateSelectedAssets();
-        showStatus('正在准备公式和图表…', 'info');
+        showStatus(t("正在准备公式和图表…"), 'info');
         const snapshot = await root.GptExporter.snapshotRichContent(els['preview-content'], {
           onProgress: ({completed, total}) => {
-            showStatus(`正在处理公式和图表 ${completed}/${total}…`, 'info');
+            showStatus(t("正在处理公式和图表 {0}/{1}…", completed, total), 'info');
           }
         });
         renderedHtml = snapshot.innerHTML;
@@ -482,16 +486,16 @@
         includeConversationLink:state.exportSettings.includeConversationLink !== false,
         includeMessageTimestamp:state.exportSettings.includeMessageTimestamp === true};
       const result = root.GptExporter.serialize(currentConversation(), options);
-      showStatus('正在保存文件…', 'info');
+      showStatus(t("正在保存文件…"), 'info');
       await downloadResult(result);
       let clipboardError = '';
       if (state.exportSettings.copyToClipboardAfterExport) {
         try {
-          if (!root.navigator.clipboard?.writeText) throw new Error('浏览器未提供剪贴板接口');
+          if (!root.navigator.clipboard?.writeText) throw new Error(t("浏览器未提供剪贴板接口"));
           await root.navigator.clipboard.writeText(String(result.content));
-        } catch (error) { clipboardError = error.message || '剪贴板写入失败'; }
+        } catch (error) { clipboardError = error.message || t("剪贴板写入失败"); }
       }
-      showStatus(`已生成 ${result.extension.toUpperCase()}，包含所选 ${messages.length} 条消息${failed?`；${failed} 个媒体缺失，已保留提示`:''}${clipboardError?`；复制失败：${clipboardError}`:''}。`,failed || clipboardError ?'error':'success');
+      showStatus(t("已生成 {0}，包含所选 {1} 条消息{2}{3}。", result.extension.toUpperCase(), messages.length, failed?t("；{0} 个媒体缺失，已保留提示", failed):'', clipboardError?t("；复制失败：{0}", clipboardError):''),failed || clipboardError ?'error':'success');
       if (state.exportSettings.closeSelectionAfterExport && !clipboardError) root.close();
     } finally {setBusy(false);preloadSelectedImages();}
   }
@@ -507,7 +511,8 @@
       density: els['pdf-density'].value,
       pageSize: els['pdf-page-size'].value,
       orientation: els['pdf-orientation'].value,
-      includeDiagrams: els['pdf-include-diagrams'].checked
+      includeDiagrams: els['pdf-include-diagrams'].checked,
+      language: root.GptExporter.i18n?.language || 'en'
     };
   }
 
@@ -519,7 +524,8 @@
 
   function samePdfLayout(left, right) {
     return left && right && left.fontSize === right.fontSize && left.density === right.density &&
-      left.pageSize === right.pageSize && left.orientation === right.orientation && left.includeDiagrams === right.includeDiagrams;
+      left.pageSize === right.pageSize && left.orientation === right.orientation && left.includeDiagrams === right.includeDiagrams &&
+      left.language === right.language;
   }
 
   function schedulePdfPreview(job) {
@@ -556,7 +562,7 @@
     try {
       const preparation = api.preparePdf().then(() => null, error => error);
       if (!job.prepared) {
-        showPdfStatus('正在读取所选图片与附件…');
+        showPdfStatus(t("正在读取所选图片与附件…"));
         job.missing = await hydrateSelectedAssets();
         job.prepared = true;
       }
@@ -568,26 +574,30 @@
           return;
         }
         job.readyAt = 0;
-        const includeDiagrams = job.layout.includeDiagrams;
-        if (!job.snapshot || job.snapshotIncludesDiagrams !== includeDiagrams) {
+        const {includeDiagrams, language} = job.layout;
+        if (!job.snapshot || job.snapshotIncludesDiagrams !== includeDiagrams || job.snapshotLanguage !== language) {
+          await state.renderPromise;
+          if (activePdfPreview !== job) return;
+          if (job.layout.language !== language) continue;
           job.snapshot = null;
-          showPdfStatus('正在准备公式和图表…');
+          showPdfStatus(t("正在准备公式和图表…"));
           job.snapshot = await api.snapshotRichContent(els['preview-content'], {
             purpose: 'pdf', includeDiagrams,
             onProgress: ({completed, total}) => {
-              if (activePdfPreview === job) showPdfStatus(`正在处理公式和图表 ${completed}/${total}…`);
+              if (activePdfPreview === job) showPdfStatus(t("正在处理公式和图表 {0}/{1}…", completed, total));
             }
           });
           if (activePdfPreview !== job) return;
           job.snapshotIncludesDiagrams = includeDiagrams;
-          if (job.layout.includeDiagrams !== includeDiagrams) continue;
+          job.snapshotLanguage = language;
+          if (job.layout.includeDiagrams !== includeDiagrams || job.layout.language !== language) continue;
         }
         const preparationError = await preparation;
         if (preparationError) throw preparationError;
         if (activePdfPreview !== job) return;
-        if (job.layout.includeDiagrams !== includeDiagrams || job.readyAt > Date.now()) continue;
+        if (job.layout.includeDiagrams !== includeDiagrams || job.layout.language !== language || job.readyAt > Date.now()) continue;
         const layout = job.layout;
-        showPdfStatus('正在生成分页预览…');
+        showPdfStatus(t("正在生成分页预览…"));
         const content = await api.buildPdf({
           ...layout, container: job.snapshot, consumeContainer: true, conversation: job.conversation, messages: job.messages,
           conversationOnly: true, includeMetadata: false
@@ -604,14 +614,14 @@
         els['pdf-preview-open'].hidden = false;
         if (previousUrl) root.URL.revokeObjectURL(previousUrl);
         els['pdf-preview-download'].disabled = false;
-        const status = job.forPrint ? '可在页面预览的工具栏中打印。' : '预览已更新。';
-        const missing = job.missing ? ` ${job.missing} 个媒体无法嵌入。` : '';
+        const status = job.forPrint ? t("可在页面预览的工具栏中打印。") : t("预览已更新。");
+        const missing = job.missing ? t(" {0} 个媒体无法嵌入。", job.missing) : '';
         showPdfStatus(status + missing, job.missing ? 'error' : 'success');
         return;
       }
     } catch (error) {
       if (activePdfPreview === job) {
-        showPdfStatus(error.message || '无法生成 PDF 预览。', 'error');
+        showPdfStatus(error.message || t("无法生成 PDF 预览。"), 'error');
         els['pdf-preview-retry'].hidden = false;
       }
     } finally {
@@ -623,7 +633,7 @@
   function openPdfPreview(forPrint = false) {
     if (state.busy) return;
     const messages = selectedMessages();
-    if (!messages.length) throw new Error('请先勾选至少一条消息。');
+    if (!messages.length) throw new Error(t("请先勾选至少一条消息。"));
     setBusy(true);
     activePdfPreview = {messages, conversation: currentConversation(), forPrint};
     els['pdf-preview-dialog'].showModal();
@@ -648,14 +658,14 @@
     job.downloading = true;
     const controls = ['pdf-font-size', 'pdf-density', 'pdf-page-size', 'pdf-orientation', 'pdf-include-diagrams', 'pdf-preview-download'];
     controls.forEach(id => { els[id].disabled = true; });
-    showPdfStatus('正在保存 PDF…');
+    showPdfStatus(t("正在保存 PDF…"));
     try {
       await downloadResult({content: job.blob, mime: 'application/pdf', extension: 'pdf'});
-      if (activePdfPreview === job) showPdfStatus('已提交 PDF 下载。', 'success');
+      if (activePdfPreview === job) showPdfStatus(t("已提交 PDF 下载。"), 'success');
       if (state.exportSettings.closeSelectionAfterExport) root.close();
     } catch (error) {
-      if (activePdfPreview === job) showPdfStatus(error.message || '下载 PDF 失败。', 'error');
-      else showStatus(error.message || '下载 PDF 失败。', 'error');
+      if (activePdfPreview === job) showPdfStatus(error.message || t("下载 PDF 失败。"), 'error');
+      else showStatus(error.message || t("下载 PDF 失败。"), 'error');
     } finally {
       job.downloading = false;
       controls.forEach(id => { els[id].disabled = false; });
@@ -666,7 +676,7 @@
   async function copyMarkdown() {
     try {
       const messages = selectedMessages();
-      if (!messages.length) throw new Error('请先勾选至少一条消息。');
+      if (!messages.length) throw new Error(t("请先勾选至少一条消息。"));
       const result = root.GptExporter.serialize(currentConversation(), {
         ...state.exportSettings,
         format: 'markdown',
@@ -676,12 +686,12 @@
         messages
       });
       if (!root.navigator.clipboard || typeof root.navigator.clipboard.writeText !== 'function') {
-        throw new Error('此浏览器未提供剪贴板权限。');
+        throw new Error(t("此浏览器未提供剪贴板权限。"));
       }
       await root.navigator.clipboard.writeText(result.content);
-      showStatus(`已复制所选的 ${messages.length} 条消息为 Markdown。`);
+      showStatus(t("已复制所选的 {0} 条消息为 Markdown。", messages.length));
     } catch (error) {
-      showStatus(error && error.message ? error.message : '复制失败，请检查剪贴板权限。', 'error');
+      showStatus(error && error.message ? error.message : t("复制失败，请检查剪贴板权限。"), 'error');
     }
   }
 
@@ -701,18 +711,18 @@
     if (key && session) {
       try {
         await session.remove(key);
-        showStatus('本次会话中的导出数据已清除。');
+        showStatus(t("本次会话中的导出数据已清除。"));
       } catch (_) {
         state.storageKey = key;
-        showStatus('内存中的数据已清除；会话存储清理失败，请稍后重试。', 'error');
+        showStatus(t("内存中的数据已清除；会话存储清理失败，请稍后重试。"), 'error');
       }
     } else {
-      showStatus('本页中的示例或临时数据已清除。');
+      showStatus(t("本页中的示例或临时数据已清除。"));
     }
   }
 
   function renderClearedState() {
-    showLoadError('本次导出数据已清除', '如需再次导出，请返回对话页重新生成。');
+    showLoadError(t("本次导出数据已清除"), t("如需再次导出，请返回对话页重新生成。"));
   }
 
   function bindEvents() {
@@ -724,7 +734,7 @@
       if(state.busy||!state.conversation)return;setBusy(true);
       try {
         const missing = await hydrateSelectedAssets({retryImages: true});
-        showStatus(missing ? `${missing} 个媒体未能嵌入，已在预览中标出。` : '媒体读取完成。', missing ? 'error' : 'success');
+        showStatus(missing ? t("{0} 个媒体未能嵌入，已在预览中标出。", missing) : t("媒体读取完成。"), missing ? 'error' : 'success');
       }
       catch(error){showStatus(error.message,'error');}finally{setBusy(false);}
     });
@@ -781,7 +791,7 @@
           if (button.dataset.format === 'pdf') openPdfPreview();
           else await saveBlob(button.dataset.format);
         }
-        catch (error) { showStatus(error && error.message ? error.message : '生成导出文件失败。', 'error'); }
+        catch (error) { showStatus(error && error.message ? error.message : t("生成导出文件失败。"), 'error'); }
       });
     });
     root.document.addEventListener('keydown', (event) => {
@@ -794,6 +804,22 @@
 
   async function init() {
     cacheElements();
+    const locale = root.GptExporter.i18n;
+    await locale?.ready;
+    locale?.apply(root.document);
+    locale?.subscribe(() => {
+      locale.apply(root.document);
+      applyTheme();
+      if (state.conversation) {
+        initializeBranches(true);
+        renderList();
+        renderSelection();
+        if (activePdfPreview) requestPdfPreview(0, true);
+      } else if (state.hasError) {
+        els['source-quality'].textContent = t("没有可用的导出记录");
+        els['list-empty'].textContent = t("没有可用的消息");
+      }
+    });
     bindEvents();
     const [, settings] = await Promise.all([loadPreferences(), root.GptExporter.exportSettings.read()]);
     state.exportSettings = settings;
@@ -813,10 +839,10 @@
       renderList();
       renderSelection();
       if (new URLSearchParams(root.location.search).get('demo') === '1') {
-        showStatus('示例数据仅用于预览界面；真实导出只读取已加载的对话 DOM。', 'info');
+        showStatus(t("示例数据仅用于预览界面；真实导出只读取已加载的对话 DOM。"), 'info');
       }
     } catch (error) {
-      showLoadError('无法打开这份导出', error && error.message ? error.message : '数据无效或已过期。');
+      showLoadError(t("无法打开这份导出"), error && error.message ? error.message : t("数据无效或已过期。"));
     }
   }
 

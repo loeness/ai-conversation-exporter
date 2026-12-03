@@ -238,7 +238,9 @@ async function quickExport(chat,worker,context,extensionId,platform,preset,expec
       return route.abort();
     });
 
-    const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+    const worker = context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const extensionId=new URL(worker.url()).hostname;
     const screenshotPaths={reader:path.join(output,'reader-claude.png'),quickMenu:path.join(output,'quick-menu-claude.png')};
     const quickResults=[];
@@ -285,7 +287,7 @@ async function quickExport(chat,worker,context,extensionId,platform,preset,expec
     const kimiHome=await context.newPage();
     await kimiHome.goto('https://www.kimi.ai/en');
     await kimiHome.locator('#gpt-exporter-select').waitFor({state:'visible'});
-    assert.equal(await kimiHome.locator('#gpt-exporter-select').innerText(),'SELECT','the reported Kimi landing URL receives a visible launcher even without messages');
+    assert.equal(await kimiHome.locator('#gpt-exporter-select').innerText(),'选择','the reported Kimi landing URL receives a visible launcher even without messages');
     await kimiHome.locator('#gpt-exporter-select').click();
     await kimiHome.waitForFunction(()=>document.querySelector('#gpt-exporter-launcher')?.shadowRoot?.querySelector('.status')?.textContent.includes('未识别到 Kimi 对话消息'));
     await kimiHome.screenshot({path:path.join(output,'kimi-ai-en-launcher.png')});

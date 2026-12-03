@@ -1,5 +1,6 @@
 (function attachGptExporterStaticDemos(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   const WIDTH = 720;
@@ -143,7 +144,7 @@
 
       const rateList = rates.map((rate) => rate.toFixed(2)).join('、');
       const meanList = rates.map((rate) => Number((1 / rate).toFixed(2))).join('、');
-      const description = currentRate === null ? '示例速率 λ = ' + rateList : '原始速率 λ = ' + rateList;
+      const description = currentRate === null ? t("示例速率 λ = ") + rateList : t("原始速率 λ = ") + rateList;
       const figure = document.createElement('figure');
       figure.className = 'ge-static-demo';
       figure.setAttribute('data-ge-static-demo', 'exponential-pdf');
@@ -152,11 +153,11 @@
       image.src = dataUrl;
       image.width = WIDTH;
       image.height = HEIGHT;
-      image.alt = '指数分布概率密度曲线。' + description + '。';
+      image.alt = t("指数分布概率密度曲线。") + description + '。';
       const caption = document.createElement('figcaption');
       caption.className = 'ge-static-demo-caption';
-      caption.textContent = '指数分布概率密度（静态图）。' + description +
-        '，对应平均等待时间约为 ' + meanList + '。';
+      caption.textContent = t("指数分布概率密度（静态图）。") + description +
+        t("，对应平均等待时间约为 ") + meanList + '。';
       figure.append(image, caption);
       label.replaceWith(figure);
       block.remove();

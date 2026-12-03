@@ -1,5 +1,6 @@
 ((root) => {
   "use strict";
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   if (typeof api.collectConversation === "function") return;
@@ -156,11 +157,11 @@
         ...(Array.isArray(item.assetIds) ? { assetIds: item.assetIds.filter((value) => typeof value === "string").slice(0, 100) } : {})
       });
     }
-    if (messages.length < sourceMessages.length) addWarning(warnings, "部分消息超出处理上限或格式无效，已省略。");
-    if (contentWasTruncated) addWarning(warnings, "消息内容超过处理上限，DOM 结果不完整。");
+    if (messages.length < sourceMessages.length) addWarning(warnings, t("部分消息超出处理上限或格式无效，已省略。"));
+    if (contentWasTruncated) addWarning(warnings, t("消息内容超过处理上限，DOM 结果不完整。"));
     addWarning(warnings, options.kind === "dom"
-      ? "DOM 回退只包含当前已加载的消息，无法确认完整历史或分支。"
-      : "收到扁平消息列表，无法验证历史分支是否完整。");
+      ? t("DOM 回退只包含当前已加载的消息，无法确认完整历史或分支。")
+      : t("收到扁平消息列表，无法验证历史分支是否完整。"));
     const branchId = "branch-1";
     return {
       schemaVersion: 2, title, url, exportedAt: new Date().toISOString(), messages,
@@ -181,7 +182,7 @@
     const sourceEntries = Object.entries(graph.mapping);
     const truncated = sourceEntries.length > MAX_NODES;
     const entries = sourceEntries.slice(0, MAX_NODES);
-    if (truncated) addWarning(warnings, "对话节点超过处理上限，结果不完整。");
+    if (truncated) addWarning(warnings, t("对话节点超过处理上限，结果不完整。"));
 
     const nodes = new Map(entries.map(([id, value]) => [String(id), isRecord(value) ? value : {}]));
     const parents = new Map();
@@ -192,7 +193,7 @@
       if (typeof node.parent === "string" && node.parent) {
         if (!nodes.has(node.parent)) {
           structurallyComplete = false;
-          addWarning(warnings, "节点 " + id + " 引用了缺失的父节点 " + node.parent + "。");
+          addWarning(warnings, t("节点 ") + id + t(" 引用了缺失的父节点 ") + node.parent + "。");
           parents.set(id, null);
         } else parents.set(id, node.parent);
       } else parents.set(id, null);
@@ -202,19 +203,19 @@
       if (node.children == null) continue;
       if (!Array.isArray(node.children)) {
         structurallyComplete = false;
-        addWarning(warnings, "节点 " + parentId + " 的 children 字段格式无效。");
+        addWarning(warnings, t("节点 ") + parentId + t(" 的 children 字段格式无效。"));
         continue;
       }
       for (const childValue of node.children) {
         if (typeof childValue !== "string" || !nodes.has(childValue)) {
           structurallyComplete = false;
-          addWarning(warnings, "节点 " + parentId + " 引用了缺失或无效的子节点。");
+          addWarning(warnings, t("节点 ") + parentId + t(" 引用了缺失或无效的子节点。"));
           continue;
         }
         if (parents.get(childValue) == null) parents.set(childValue, parentId);
         else if (parents.get(childValue) !== parentId) {
           structurallyComplete = false;
-          addWarning(warnings, "节点 " + childValue + " 的 parent 与 children 引用不一致。");
+          addWarning(warnings, t("节点 ") + childValue + t(" 的 parent 与 children 引用不一致。"));
         }
       }
     }
@@ -238,7 +239,7 @@
       while (cursor && !checked.has(cursor)) {
         if (path.has(cursor)) {
           structurallyComplete = false;
-          addWarning(warnings, "节点关系包含循环（涉及 " + cursor + "）。");
+          addWarning(warnings, t("节点关系包含循环（涉及 ") + cursor + "）。");
           break;
         }
         path.add(cursor);
@@ -269,7 +270,7 @@
       if (!asset) {
         if (assets.length >= MAX_ASSETS) {
           structurallyComplete = false;
-          addWarning(warnings, "附件数量超过处理上限，部分附件未列入导出。");
+          addWarning(warnings, t("附件数量超过处理上限，部分附件未列入导出。"));
           return null;
         }
         asset = {
@@ -286,7 +287,7 @@
       if (typeof part === "string") {
         if (part.length > MAX_TEXT_CHARS) {
           structurallyComplete = false;
-          addWarning(warnings, "消息 " + messageId + " 的文本超过处理上限。");
+          addWarning(warnings, t("消息 ") + messageId + t(" 的文本超过处理上限。"));
         }
         return cleanString(part, MAX_TEXT_CHARS);
       }
@@ -303,14 +304,14 @@
       if (typeof part.text === "string") {
         if (part.text.length > MAX_TEXT_CHARS) {
           structurallyComplete = false;
-          addWarning(warnings, "消息 " + messageId + " 的文本超过处理上限。");
+          addWarning(warnings, t("消息 ") + messageId + t(" 的文本超过处理上限。"));
         }
         return cleanString(part.text, MAX_TEXT_CHARS);
       }
       if (typeof part.content === "string") {
         if (part.content.length > MAX_TEXT_CHARS) {
           structurallyComplete = false;
-          addWarning(warnings, "消息 " + messageId + " 的文本超过处理上限。");
+          addWarning(warnings, t("消息 ") + messageId + t(" 的文本超过处理上限。"));
         }
         return cleanString(part.content, MAX_TEXT_CHARS);
       }
@@ -336,13 +337,13 @@
       const parts = Array.isArray(content.parts) ? content.parts.slice(0, 10000) : [];
       if (Array.isArray(content.parts) && content.parts.length > 10000) {
         structurallyComplete = false;
-        addWarning(warnings, "消息 " + id + " 的内容块超过处理上限。");
+        addWarning(warnings, t("消息 ") + id + t(" 的内容块超过处理上限。"));
       }
       const rawFallback = metadata.model_dil_v2 && metadata.model_dil_v2.fallbackMarkdown;
       const fallback = typeof rawFallback === "string" ? cleanString(rawFallback, MAX_TEXT_CHARS) : "";
       if (typeof rawFallback === "string" && rawFallback.length > MAX_TEXT_CHARS) {
         structurallyComplete = false;
-        addWarning(warnings, "消息 " + id + " 的 Markdown 超过处理上限。");
+        addWarning(warnings, t("消息 ") + id + t(" 的 Markdown 超过处理上限。"));
       }
       const partAssetIds = [];
       const partImageMarkers = [];
@@ -366,7 +367,7 @@
         if (Array.isArray(value)) {
           if (attachmentCount + value.length > 1000) {
             structurallyComplete = false;
-            addWarning(warnings, "消息 " + id + " 的附件数量超过处理上限。");
+            addWarning(warnings, t("消息 ") + id + t(" 的附件数量超过处理上限。"));
           }
           const remaining = Math.max(0, 1000 - attachmentCount);
           attachmentCandidates.push(...value.slice(0, remaining));
@@ -417,7 +418,7 @@
     for (const id of nodes.keys()) {
       if (!walked.has(id)) {
         structurallyComplete = false;
-        addWarning(warnings, "节点 " + id + " 无法从对话根节点到达。");
+        addWarning(warnings, t("节点 ") + id + t(" 无法从对话根节点到达。"));
         walk(id);
       }
     }
@@ -452,11 +453,11 @@
       if (branchPaths.has(key)) continue;
       branchPaths.add(key);
       branches.push({ id: "branch-" + (branches.length + 1), label: "Branch " + (branches.length + 1), leafId: messageIds.at(-1), messageIds });
-      if (!validPath) addWarning(warnings, "循环分支已截断。");
+      if (!validPath) addWarning(warnings, t("循环分支已截断。"));
     }
     if (leaves.length > MAX_NODES) {
       structurallyComplete = false;
-      addWarning(warnings, "分支数量超过处理上限，结果不完整。");
+      addWarning(warnings, t("分支数量超过处理上限，结果不完整。"));
     }
 
     let activeBranchId = "";
@@ -473,23 +474,23 @@
       if (branch) activeBranchId = branch.id;
     } else {
       structurallyComplete = false;
-      addWarning(warnings, "current_node 缺失或不在 mapping 中，无法确认活动分支。");
+      addWarning(warnings, t("current_node 缺失或不在 mapping 中，无法确认活动分支。"));
     }
     if (!activeBranchId && branches.length) activeBranchId = branches[0].id;
     if (!branches.length && messages.length) {
       structurallyComplete = false;
       branches.push({ id: "branch-1", label: "Branch 1", leafId: messages.at(-1).id, messageIds: messages.map((message) => message.id) });
       activeBranchId = "branch-1";
-      addWarning(warnings, "无法从 mapping 重建分支路径，已保留消息列表。");
+      addWarning(warnings, t("无法从 mapping 重建分支路径，已保留消息列表。"));
     }
     if (roots.length !== 1 && nodes.size) {
       structurallyComplete = false;
-      addWarning(warnings, "mapping 包含多个根节点，无法确认所有消息属于同一完整对话。");
+      addWarning(warnings, t("mapping 包含多个根节点，无法确认所有消息属于同一完整对话。"));
     }
     if (options.kind === "temporary" && options.complete === false) {
-      addWarning(warnings, "临时对话快照可能来自未完成的流，无法确认完整性。");
+      addWarning(warnings, t("临时对话快照可能来自未完成的流，无法确认完整性。"));
     } else if (options.complete === false && options.kind !== "dom") {
-      addWarning(warnings, "结构化页面桥接快照被标记为部分内容。");
+      addWarning(warnings, t("结构化页面桥接快照被标记为部分内容。"));
     }
 
     const requestedComplete = options.complete !== false && options.kind !== "dom";
@@ -511,7 +512,7 @@
     const title = pageTitle(null, graph || raw);
     if (graph) return normalizeGraph(graph, { ...options, kind }, warnings, title, url);
     if (isRecord(raw) && Array.isArray(raw.messages)) return normalizeV1(raw, { ...options, kind }, warnings, title, url);
-    addWarning(warnings, "API 响应中没有找到可读取的 mapping 或 messages。");
+    addWarning(warnings, t("API 响应中没有找到可读取的 mapping 或 messages。"));
     return {
       schemaVersion: 2, title, url, exportedAt: new Date().toISOString(), messages: [],
       branches: [], activeBranchId: "", source: { kind, complete: false, ...(options.conversationId ? { conversationId: cleanString(options.conversationId, 300) } : {}) },
@@ -813,7 +814,7 @@
         return "![" + alt + "](gpt-exporter-asset:" + encodeURIComponent(asset.id) + ")";
       });
       message.assetIds = [...assetIds];
-      if (model.assets.length >= MAX_ASSETS) addWarning(model.warnings, "DOM 附件数量超过处理上限，部分附件未列入导出。");
+      if (model.assets.length >= MAX_ASSETS) addWarning(model.warnings, t("DOM 附件数量超过处理上限，部分附件未列入导出。"));
     }
   }
 
@@ -889,8 +890,8 @@
           });
           if (model.messages.length) return attachWarnings(model, acquisitionWarnings);
         }
-        if (snapshot && snapshot.truncated) addWarning(acquisitionWarnings, "页面桥接快照超过大小上限，已忽略不完整快照。");
-        addWarning(acquisitionWarnings, "临时对话 API 快照不可用或未返回完整 mapping；使用已加载 DOM 回退。");
+        if (snapshot && snapshot.truncated) addWarning(acquisitionWarnings, t("页面桥接快照超过大小上限，已忽略不完整快照。"));
+        addWarning(acquisitionWarnings, t("临时对话 API 快照不可用或未返回完整 mapping；使用已加载 DOM 回退。"));
       }
       if (octaneRows.length) {
         const messages = octaneRows.map(({id, role, markdown, dil}) => ({
@@ -898,15 +899,15 @@
         }));
         const kind = route.kind === "shared" ? "shared" : "dom";
         const model = normalizeConversation({ title: pageTitle(doc), messages }, { url, kind, conversationId: route.id });
-        addWarning(model.warnings, "已读取页面提供的对话记录。历史分支与附件可用性取决于原对话。");
+        addWarning(model.warnings, t("已读取页面提供的对话记录。历史分支与附件可用性取决于原对话。"));
         addDomAssets(doc, model);
         return attachWarnings(model, acquisitionWarnings);
       }
       addWarning(acquisitionWarnings, route.kind === "shared"
-        ? "共享对话结构化数据不可用；使用已加载 DOM 回退。"
-        : "结构化对话数据不可用；使用已加载 DOM 回退。");
+        ? t("共享对话结构化数据不可用；使用已加载 DOM 回退。")
+        : t("结构化对话数据不可用；使用已加载 DOM 回退。"));
     } else if (route && route.kind === "temporary") {
-      addWarning(acquisitionWarnings, "临时对话尚无可用的 API 快照；使用已加载 DOM 回退。");
+      addWarning(acquisitionWarnings, t("临时对话尚无可用的 API 快照；使用已加载 DOM 回退。"));
     }
 
     let domModel;
@@ -915,14 +916,14 @@
     }
     if (!domModel) domModel = { title: "ChatGPT conversation", url, messages: [], warnings: [] };
     const model = normalizeConversation(domModel, { url, kind: "dom", complete: false });
-    if (snapshot && snapshot.truncated) addWarning(model.warnings, "页面桥接快照超过大小上限，已忽略不完整快照。");
-    addWarning(model.warnings, "DOM 回退只包含当前已加载的消息，无法确认完整历史或分支。");
+    if (snapshot && snapshot.truncated) addWarning(model.warnings, t("页面桥接快照超过大小上限，已忽略不完整快照。"));
+    addWarning(model.warnings, t("DOM 回退只包含当前已加载的消息，无法确认完整历史或分支。"));
     addDomAssets(doc, model);
     return attachWarnings(model, acquisitionWarnings);
   }
 
   async function resolveAsset(asset, model, options = {}) {
-    if (!isRecord(asset)) return { status: "unavailable", error: "附件信息无效。" };
+    if (!isRecord(asset)) return { status: "unavailable", error: t("附件信息无效。") };
     const name = cleanString(asset.name || "Attachment", 300);
     const mimeType = cleanString(asset.mimeType || "application/octet-stream", 200);
     const existingUrl = safeAssetUrl(asset.url, model && model.url);
@@ -933,7 +934,7 @@
     const page = supportedUrl(model && model.url);
     const fetchFn = typeof options.fetch === "function" ? options.fetch : (typeof root.fetch === "function" ? root.fetch.bind(root) : null);
     if (!fileId || !conversationId || !page || !fetchFn) {
-      return { ...asset, name, mimeType, status: "unavailable", error: "无法从当前对话解析此附件。" };
+      return { ...asset, name, mimeType, status: "unavailable", error: t("无法从当前对话解析此附件。") };
     }
     const parameter = source.kind === "shared" ? "shared_conversation_id" : "conversation_id";
     let result = null;
@@ -970,10 +971,10 @@
       // Keep valid metadata if media inlining failed; the background can fetch an
       // approved URL without relying on page-world CORS behavior.
     }
-    if (!isRecord(result)) return { ...asset, name, mimeType, status: "unavailable", error: "附件元数据不可用。" };
+    if (!isRecord(result)) return { ...asset, name, mimeType, status: "unavailable", error: t("附件元数据不可用。") };
     const resolvedUrl = safeAssetUrl(result.download_url || result.public_url || result.url, model.url);
     if (!resolvedUrl) {
-      return { ...asset, name: cleanString(result.file_name || name, 300), mimeType: cleanString(result.mime_type || mimeType, 200), status: "unavailable", error: "附件下载地址不在允许的站点范围内。" };
+      return { ...asset, name: cleanString(result.file_name || name, 300), mimeType: cleanString(result.mime_type || mimeType, 200), status: "unavailable", error: t("附件下载地址不在允许的站点范围内。") };
     }
     return {
       ...asset, name: cleanString(result.file_name || name, 300), mimeType: cleanString(result.mime_type || mimeType, 200),

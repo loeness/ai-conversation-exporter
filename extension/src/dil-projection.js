@@ -1,5 +1,6 @@
 ((root) => {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   const LANGUAGE = 'ge-static-visual';
@@ -178,7 +179,7 @@
     return markdown.replace(/^`{3}ge-static-visual\r?\n([^\r\n]+)\r?\n`{3}[ \t]*$/gm, (marker, payload) => {
       const visual = decodeDilVisual(payload);
       if (!visual) return marker;
-      return visual.text || '图形';
+      return visual.text || t("图形");
     });
   }
 

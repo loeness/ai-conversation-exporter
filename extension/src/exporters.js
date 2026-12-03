@@ -1,5 +1,6 @@
 (function attachGptExporter(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   if (typeof api.serialize === 'function') return;
@@ -237,14 +238,14 @@
 
   function metadataRows(conversation, settings) {
     const rows = [];
-    if (settings.includeTitleInNonPdf && conversation.title) rows.push(['标题', redactMetadataText(conversation.title)]);
+    if (settings.includeTitleInNonPdf && conversation.title) rows.push([t("标题"), redactMetadataText(conversation.title)]);
     if (settings.includeConversationLink && conversation.url) {
       const url = safeMetadataUrl(conversation.url);
-      if (url) rows.push(['来源', url]);
+      if (url) rows.push([t("来源"), url]);
     }
-    if (conversation.exportedAt) rows.push(['导出时间', formatTimestamp(conversation.exportedAt, settings)]);
-    if (settings.includeUserName && String(settings.userName || '').trim()) rows.push(['用户名', String(settings.userName).trim()]);
-    if (settings.includeUserEmail && String(settings.userEmail || '').trim()) rows.push(['邮箱', String(settings.userEmail).trim()]);
+    if (conversation.exportedAt) rows.push([t("导出时间"), formatTimestamp(conversation.exportedAt, settings)]);
+    if (settings.includeUserName && String(settings.userName || '').trim()) rows.push([t("用户名"), String(settings.userName).trim()]);
+    if (settings.includeUserEmail && String(settings.userEmail || '').trim()) rows.push([t("邮箱"), String(settings.userEmail).trim()]);
     return rows;
   }
 
@@ -276,9 +277,9 @@
 
   function normalizeMessages(conversation, options) {
     const source = Array.isArray(options.messages) ? options.messages : conversation.messages;
-    if (!Array.isArray(source)) throw new TypeError('对话消息列表无效');
+    if (!Array.isArray(source)) throw new TypeError(t("对话消息列表无效"));
     const normalized = source.map((message) => {
-      if (!message || typeof message !== 'object') throw new TypeError('包含无效消息');
+      if (!message || typeof message !== 'object') throw new TypeError(t("包含无效消息"));
       const role = typeof message.role === 'string' ? message.role : 'assistant';
       return {
         id: String(message.id == null ? '' : message.id),
@@ -302,15 +303,15 @@
       const meta = metadataRows(conversation, settings);
       const title = settings.includeTitleInNonPdf && conversation.title ? `# ${redactMetadataText(conversation.title)}` : '';
       if (meta.length || title) sections.push([title, meta.map(([label, value]) => {
-        const rendered = label === '来源' && settings.includeConversationLink ? `[${markdownInlineText(value)}](<${value}>)` : markdownInlineText(value);
+        const rendered = label === t("来源") && settings.includeConversationLink ? `[${markdownInlineText(value)}](<${value}>)` : markdownInlineText(value);
         return `- **${label}：** ${rendered}`;
       }).join('\n')].filter(Boolean).join('\n\n'));
       const warnings = Array.isArray(conversation.warnings) ? conversation.warnings.filter(Boolean) : [];
-      if (warnings.length) sections.push('> 提示：' + warnings.map(redactMetadataText).join('；'));
+      if (warnings.length) sections.push(t("> 提示：") + warnings.map(redactMetadataText).join('；'));
     }
     for (const message of messages) {
       const branches = branchLabels.get(message.id) || [];
-      const note = branches.length ? '> 所属分支：' + branches.map(markdownInlineText).join('、') + '\n\n' : '';
+      const note = branches.length ? t("> 所属分支：") + branches.map(markdownInlineText).join('、') + '\n\n' : '';
       const timestamp = settings.includeMessageTimestamp ? messageTimestamp(message, settings) : '';
       const heading = '## ' + markdownInlineText(roleLabel(message, settings)) + (timestamp ? ' · ' + markdownInlineText(timestamp) : '');
       sections.push((heading + '\n\n' + note + messageBody(message, 'markdown')).trim());
@@ -322,15 +323,15 @@
     const sections = [];
     const branchLabels = branchLabelsByMessage(conversation, messages);
     if (settings.includeMetadata) {
-      const meta = metadataRows(conversation, settings).filter(([label]) => label !== '标题');
+      const meta = metadataRows(conversation, settings).filter(([label]) => label !== t("标题"));
       if (meta.length) sections.push(meta.map(([label, value]) => `${label}：${value}`).join('\n'));
-      if (settings.includeTitleInNonPdf && conversation.title) sections.unshift(`标题：${redactMetadataText(conversation.title)}`);
+      if (settings.includeTitleInNonPdf && conversation.title) sections.unshift(t("标题：{0}", redactMetadataText(conversation.title)));
       const warnings = Array.isArray(conversation.warnings) ? conversation.warnings.filter(Boolean) : [];
-      if (warnings.length) sections.push(`提示：${warnings.map(redactMetadataText).join('；')}`);
+      if (warnings.length) sections.push(t("提示：{0}", warnings.map(redactMetadataText).join('；')));
     }
     for (const message of messages) {
       const branches = branchLabels.get(message.id) || [];
-      const note = branches.length ? '所属分支：' + branches.join('、') + '\n' : '';
+      const note = branches.length ? t("所属分支：") + branches.join('、') + '\n' : '';
       const timestamp = settings.includeMessageTimestamp ? messageTimestamp(message, settings) : '';
       sections.push(('[' + roleLabel(message, settings) + ']' + (timestamp ? ' ' + timestamp : '') + '\n' + note + messageBody(message, 'text')).trim());
     }
@@ -389,15 +390,15 @@
     if (settings.includeMetadata) {
       const title = settings.includeTitleInNonPdf && conversation.title ? `<h1>${escapeHtml(redactMetadataText(conversation.title))}</h1>` : '';
       parts.push('<header>' + title);
-      const meta = metadataRows(conversation, settings).filter(([label]) => label !== '标题');
+      const meta = metadataRows(conversation, settings).filter(([label]) => label !== t("标题"));
       if (meta.length) parts.push(`<dl>${meta.map(([label, value]) => {
-        const renderedValue = label === '来源' && settings.includeConversationLink && value
+        const renderedValue = label === t("来源") && settings.includeConversationLink && value
           ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>`
           : escapeHtml(value);
         return `<dt>${escapeHtml(label)}</dt><dd>${renderedValue}</dd>`;
       }).join('')}</dl>`);
       const warnings = Array.isArray(conversation.warnings) ? conversation.warnings.filter(Boolean) : [];
-      if (warnings.length) parts.push(`<aside><strong>提示：</strong>${warnings.map((warning) => escapeHtml(redactMetadataText(warning))).join('；')}</aside>`);
+      if (warnings.length) parts.push(`<aside><strong>${escapeHtml(t("提示："))}</strong>${warnings.map((warning) => escapeHtml(redactMetadataText(warning))).join('；')}</aside>`);
       parts.push('</header>');
     }
     const rendered = renderedArticles(renderedHtml, messages, settings);
@@ -410,7 +411,7 @@
           : (message.html || escapeHtml(messageBody(message, 'text')).replace(/\n/g, '<br>'));
         const body = sanitizeHtml(generated, message.role);
         const branches = branchLabels.get(message.id) || [];
-        const notice = branches.length ? `<p class="branch-affiliations"><small>所属分支：${branches.map(escapeHtml).join('、')}</small></p>` : '';
+        const notice = branches.length ? `<p class="branch-affiliations"><small>${escapeHtml(t("所属分支："))}${branches.map(escapeHtml).join('、')}</small></p>` : '';
         const timestamp = settings.includeMessageTimestamp ? messageTimestamp(message, settings) : '';
         const time = timestamp ? `<time datetime="${escapeHtml(message.createTime || timestamp)}">${escapeHtml(timestamp)}</time>` : '';
         parts.push(`<article data-message-id="${escapeHtml(message.id)}" data-role="${escapeHtml(message.role)}"><h2><span class="message-avatar" aria-hidden="true"></span>${escapeHtml(roleLabel(message, settings))}${time ? ` ${time}` : ''}</h2>${notice}<div class="message-body">${body}</div></article>`);
@@ -420,7 +421,7 @@
   }
 
   function htmlDocument(conversation, fragment, includeTitle) {
-    const title = escapeHtml(redactMetadataText(includeTitle ? conversation.title || '对话导出' : '对话导出'));
+    const title = escapeHtml(redactMetadataText(includeTitle ? conversation.title || t("对话导出") : t("对话导出")));
     const styles = [
       'body{margin:0;padding:48px 22px;color:#27312d;background:#f2f4f1;font:16px/1.75 Georgia,"Noto Serif SC",serif}',
       'main{box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;width:min(100%,820px);min-height:70vh;margin:0 auto;padding:64px 72px;background:#fffefa;box-shadow:0 12px 42px #24352b18}',
@@ -443,14 +444,14 @@
       '@media print{@page{margin:18mm 20mm}body{padding:0;background:#fff}main{width:100%;min-height:0;padding:0;box-shadow:none}article,.message-body{break-inside:auto;page-break-inside:auto}article h2{break-after:avoid-page;page-break-after:avoid}a{color:#333}}'
     ].join('');
     return '<!doctype html>\n' +
-      '<html lang="zh-Hans">\n<head>\n<meta charset="utf-8">\n' +
+      `<html lang="${api.i18n?.language || 'en'}">\n<head>\n<meta charset="utf-8">\n` +
       '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src \'none\'; connect-src \'none\'; media-src \'none\'; style-src \'unsafe-inline\'; script-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">\n' +
       `<title>${title}</title>\n<style>${styles}</style>\n</head>\n<body>\n<main>\n${fragment}\n</main>\n</body>\n</html>`;
   }
 
   function normalizeForOptions(conversation, options) {
-    if (!conversation || typeof conversation !== 'object') throw new TypeError('对话数据无效');
+    if (!conversation || typeof conversation !== 'object') throw new TypeError(t("对话数据无效"));
     const settings = normalizeExportOptions(options, {
       includeMetadata: true,
       includeConversationLink: true,
@@ -640,7 +641,7 @@
   }
 
   function serialize(conversation, options) {
-    if (!conversation || typeof conversation !== 'object') throw new TypeError('对话数据无效');
+    if (!conversation || typeof conversation !== 'object') throw new TypeError(t("对话数据无效"));
     const settings = normalizeExportOptions(options, {
       format: 'markdown',
       includeMetadata: true,
@@ -657,7 +658,7 @@
       roleNames: { user: 'User', assistant: 'Assistant', system: 'System', tool: 'Tool' }
     });
     const descriptor = FORMATS[settings.format];
-    if (!descriptor) throw new TypeError('不支持的导出格式');
+    if (!descriptor) throw new TypeError(t("不支持的导出格式"));
     const messages = normalizeMessages(conversation, settings);
     let content;
     switch (settings.format) {

@@ -1,62 +1,65 @@
 <!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 对话导出器</title><link rel="stylesheet" href="styles/popup.css"><script src="src/popup.js" defer></script></head>
+<html lang="en">
+<head>
+  <script src="src/locales.generated.js" defer></script>
+  <script src="src/i18n.js" defer></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-i18n="AI 对话导出器">AI Conversation Exporter</title><link rel="stylesheet" href="styles/popup.css"><script src="src/popup.js" defer></script></head>
 <body>
   <main>
-  <p class="supported-platforms">支持 ChatGPT、Claude、Qwen、DeepSeek、Kimi、Gemini、豆包和 Grok。</p>
+  <p class="supported-platforms" data-i18n="支持 ChatGPT、Claude、Qwen、DeepSeek、Kimi、Gemini、豆包和 Grok。">Supports ChatGPT, Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao, and Grok.</p>
   <details class="settings" open>
-    <summary>导出设置</summary>
+    <summary data-i18n="导出设置">Export settings</summary>
     <div class="capture-action">
-      <p id="visual-capture-hint">先打开受支持的对话，再采集页面上可见的图表和演示。</p>
-      <button id="start-visual-capture" class="secondary-button" type="button" aria-describedby="visual-capture-hint">采集图表和演示</button>
+      <p id="visual-capture-hint" data-i18n="先打开受支持的对话，再采集页面上可见的图表和演示。">Open a supported conversation first, then capture visible charts and demos.</p>
+      <button id="start-visual-capture" class="secondary-button" type="button" aria-describedby="visual-capture-hint" data-i18n="采集图表和演示">Capture charts and demos</button>
     </div>
     <p id="visual-capture-status" class="settings-status" data-kind="error" role="status" aria-live="polite"></p>
     <div class="settings-list">
-      <label class="setting-row"><input id="setting-show-toolbar" data-setting="showToolbarButton" type="checkbox"><span>显示对话页导出按钮</span></label>
-      <label class="setting-row"><input id="setting-close-reader" data-setting="closeSelectionAfterExport" type="checkbox"><span>导出后关闭选择窗口</span></label>
-      <label class="setting-field" for="setting-filename-format">文件名格式
+      <label class="setting-field" for="interface-language"><span data-i18n="语言">Language</span><select id="interface-language"></select></label>
+      <label class="setting-row"><input id="setting-show-toolbar" data-setting="showToolbarButton" type="checkbox"><span data-i18n="显示对话页导出按钮">Show export button on conversation pages</span></label>
+      <label class="setting-row"><input id="setting-close-reader" data-setting="closeSelectionAfterExport" type="checkbox"><span data-i18n="导出后关闭选择窗口">Close the reader after exporting</span></label>
+      <label class="setting-field" for="setting-filename-format"><span data-i18n="文件名格式">Filename format</span>
         <select id="setting-filename-format" data-setting="filenameFormat">
-          <option value="title">对话标题</option>
-          <option value="date-title">日期 + 对话标题</option>
-          <option value="custom-title">自定义前缀 + 对话标题</option>
+          <option value="title" data-i18n="对话标题">Conversation title</option>
+          <option value="date-title" data-i18n="日期 + 对话标题">Date + conversation title</option>
+          <option value="custom-title" data-i18n="自定义前缀 + 对话标题">Custom prefix + conversation title</option>
         </select>
       </label>
-      <label class="setting-field custom-prefix" id="custom-prefix-row" for="setting-custom-prefix" hidden>自定义前缀
-        <input id="setting-custom-prefix" data-setting="customFilenamePrefix" type="text" maxlength="50" autocomplete="off" placeholder="例如：工作笔记">
+      <label class="setting-field custom-prefix" id="custom-prefix-row" for="setting-custom-prefix" hidden><span data-i18n="自定义前缀">Custom prefix</span>
+        <input id="setting-custom-prefix" data-setting="customFilenamePrefix" type="text" maxlength="50" autocomplete="off" placeholder="For example: Work notes" data-i18n-placeholder="例如：工作笔记">
       </label>
-      <label class="setting-row"><input id="setting-conversation-link" data-setting="includeConversationLink" type="checkbox"><span>在导出内容中包含对话链接</span></label>
-      <label class="setting-row"><input id="setting-message-timestamp" data-setting="includeMessageTimestamp" type="checkbox"><span>显示消息时间戳</span></label>
-      <label class="setting-row"><input id="setting-include-title" data-setting="includeTitleInNonPdf" type="checkbox"><span>非 PDF 导出中包含标题</span></label>
-      <label class="setting-row"><input id="setting-include-user-name" data-setting="includeUserName" type="checkbox"><span>在非 PDF 导出中包含我的姓名</span></label>
-      <label class="setting-field" for="setting-user-name">姓名
-        <input id="setting-user-name" data-setting="userName" type="text" maxlength="80" autocomplete="name" placeholder="仅在上方开关开启时使用" disabled>
+      <label class="setting-row"><input id="setting-conversation-link" data-setting="includeConversationLink" type="checkbox"><span data-i18n="在导出内容中包含对话链接">Include the conversation link in exports</span></label>
+      <label class="setting-row"><input id="setting-message-timestamp" data-setting="includeMessageTimestamp" type="checkbox"><span data-i18n="显示消息时间戳">Show message timestamps</span></label>
+      <label class="setting-row"><input id="setting-include-title" data-setting="includeTitleInNonPdf" type="checkbox"><span data-i18n="非 PDF 导出中包含标题">Include the title in non-PDF exports</span></label>
+      <label class="setting-row"><input id="setting-include-user-name" data-setting="includeUserName" type="checkbox"><span data-i18n="在非 PDF 导出中包含我的姓名">Include my name in non-PDF exports</span></label>
+      <label class="setting-field" for="setting-user-name"><span data-i18n="姓名">Name</span>
+        <input id="setting-user-name" data-setting="userName" type="text" maxlength="80" autocomplete="name" placeholder="Only used when enabled above" disabled data-i18n-placeholder="仅在上方开关开启时使用">
       </label>
-      <label class="setting-row"><input id="setting-include-user-email" data-setting="includeUserEmail" type="checkbox"><span>在非 PDF 导出中包含我的邮箱</span></label>
-      <label class="setting-field" for="setting-user-email">邮箱
-        <input id="setting-user-email" data-setting="userEmail" type="email" maxlength="254" autocomplete="email" placeholder="仅在上方开关开启时使用" disabled>
+      <label class="setting-row"><input id="setting-include-user-email" data-setting="includeUserEmail" type="checkbox"><span data-i18n="在非 PDF 导出中包含我的邮箱">Include my email in non-PDF exports</span></label>
+      <label class="setting-field" for="setting-user-email"><span data-i18n="邮箱">Email</span>
+        <input id="setting-user-email" data-setting="userEmail" type="email" maxlength="254" autocomplete="email" placeholder="Only used when enabled above" disabled data-i18n-placeholder="仅在上方开关开启时使用">
       </label>
-      <label class="setting-field" for="setting-date-format">日期格式
+      <label class="setting-field" for="setting-date-format"><span data-i18n="日期格式">Date format</span>
         <select id="setting-date-format" data-setting="dateFormat">
           <option value="YYYY-MM-DD">YYYY-MM-DD</option>
           <option value="DD-MM-YYYY">DD-MM-YYYY</option>
           <option value="MM-DD-YYYY">MM-DD-YYYY</option>
         </select>
       </label>
-      <label class="setting-field" for="setting-time-format">时间格式
-        <select id="setting-time-format" data-setting="timeFormat"><option value="24h">24 小时</option><option value="12h">12 小时</option></select>
+      <label class="setting-field" for="setting-time-format"><span data-i18n="时间格式">Time format</span>
+        <select id="setting-time-format" data-setting="timeFormat"><option value="24h" data-i18n="24 小时">24-hour</option><option value="12h" data-i18n="12 小时">12-hour</option></select>
       </label>
-      <label class="setting-row"><input id="setting-custom-roles" data-setting="customizeRoleNames" type="checkbox"><span>自定义非 PDF 导出角色名称</span></label>
+      <label class="setting-row"><input id="setting-custom-roles" data-setting="customizeRoleNames" type="checkbox"><span data-i18n="自定义非 PDF 导出角色名称">Customize role labels in non-PDF exports</span></label>
       <div class="role-fields" id="role-fields" hidden>
         <label class="setting-field">User<input data-role="user" type="text" maxlength="40" value="User"></label>
         <label class="setting-field">Assistant<input data-role="assistant" type="text" maxlength="40" value="Assistant"></label>
         <label class="setting-field">System<input data-role="system" type="text" maxlength="40" value="System"></label>
         <label class="setting-field">Tool<input data-role="tool" type="text" maxlength="40" value="Tool"></label>
       </div>
-      <label class="setting-row"><input id="setting-copy-clipboard" data-setting="copyToClipboardAfterExport" type="checkbox"><span>导出非 PDF 后复制内容到剪贴板</span></label>
-      <div class="download-location"><span>下载保存位置由浏览器管理</span><button id="open-download-settings" class="secondary-button" type="button">打开下载设置</button></div>
+      <label class="setting-row"><input id="setting-copy-clipboard" data-setting="copyToClipboardAfterExport" type="checkbox"><span data-i18n="导出非 PDF 后复制内容到剪贴板">Copy non-PDF exports to the clipboard</span></label>
+      <div class="download-location"><span data-i18n="下载保存位置由浏览器管理">Your browser controls where downloads are saved</span><button id="open-download-settings" class="secondary-button" type="button" data-i18n="打开下载设置">Open download settings</button></div>
     </div>
     <p id="settings-status" class="settings-status" role="status" aria-live="polite"></p>
-    <p class="settings-note">关闭姓名或邮箱开关会清除对应输入。思考过程、网络来源、深度研究参考文献和模型名称依赖平台当前数据结构，暂不提供导出开关。</p>
+    <p class="settings-note" data-i18n="关闭姓名或邮箱开关会清除对应输入。思考过程、网络来源、深度研究参考文献和模型名称依赖平台当前数据结构，暂不提供导出开关。">Turning off name or email clears that field. Reasoning, web sources, deep research references, and model names depend on the provider and cannot be toggled here.</p>
   </details>
   </main>
 </body></html>

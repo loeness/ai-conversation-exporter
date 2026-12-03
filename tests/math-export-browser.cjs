@@ -159,6 +159,8 @@ async function run() {
       return route.abort();
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     await worker.evaluate(() => {
       const fetchLocal = fetch.bind(globalThis);
       globalThis.fetch = (resource, options) => {

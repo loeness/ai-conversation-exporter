@@ -1,5 +1,6 @@
 ((root) => {
   "use strict";
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const namespace = root.GptExporter || (root.GptExporter = {});
   if (typeof namespace.getPlatform === "function" &&
@@ -169,7 +170,7 @@
       const url = new URL(String(value || ""));
       if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return null;
       const definition = byHost.get(url.hostname.toLowerCase());
-      return definition ? { id: definition.id, label: definition.label, hosts: [...definition.hosts] } : null;
+      return definition ? { id: definition.id, label: definition.id === 'doubao' ? t(definition.label) : definition.label, hosts: [...definition.hosts] } : null;
     } catch (_) {
       return null;
     }
@@ -476,7 +477,7 @@
       const clean = stripProviderBrand(candidate, definition);
       if (clean) return clean.slice(0, 300);
     }
-    return `${definition.label} 对话`;
+    return t("{0} 对话", definition.id === "doubao" ? t(definition.label) : definition.label);
   }
 
   function collectPlatformConversation(options = {}) {
@@ -485,7 +486,7 @@
     const platform = getPlatform(url);
     if (!platform || platform.id === "chatgpt" || !doc || doc.nodeType !== 9) return null;
     const definition = byId.get(platform.id);
-    const warnings = [...WARNINGS];
+    const warnings = WARNINGS.map(key => t(key));
     const scope = findScope(doc, definition);
     const candidates = scope ? selectedMessages(scope, definition) : [];
     const parsedDoc = createParserDocument(doc, url, candidates, definition);
@@ -495,7 +496,7 @@
       const parsed = namespace.extractConversation(parsedDoc, url);
       messages = Array.isArray(parsed.messages) ? parsed.messages : [];
     }
-    if (!messages.length) warnings.push("主对话中没有找到可识别的已加载消息。");
+    if (!messages.length) warnings.push(t("主对话中没有找到可识别的已加载消息。"));
 
     const messageIds = messages.map((message) => message.id);
     const leafId = messageIds.at(-1) || "";
@@ -506,7 +507,7 @@
       exportedAt: new Date().toISOString(),
       messages,
       source: { kind: "dom", complete: false, platform: definition.id },
-      branches: [{ id: "current", label: "当前页面", leafId, messageIds }],
+      branches: [{ id: "current", label: t("当前页面"), leafId, messageIds }],
       activeBranchId: "current",
       assets: [],
       warnings

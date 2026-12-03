@@ -1,5 +1,6 @@
 (function attachGptExporterRichContent(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 
   const api = root.GptExporter || (root.GptExporter = {});
   const RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
@@ -119,7 +120,7 @@
         `data-ge-image-index="${position}"`, `data-ge-alt="${escapeHtml(alt)}"`];
       if (reference && reference.assetId) attributes.push(`data-ge-asset-id="${escapeHtml(reference.assetId)}"`);
       if (reference && reference.url) attributes.push(`data-ge-image-ref="${escapeHtml(reference.url)}"`);
-      return `<span ${attributes.join(' ')}>${alt ? `图片：${escapeHtml(alt)}` : '图片'}</span>`;
+      return `<span ${attributes.join(' ')}>${escapeHtml(alt ? t("图片：{0}", alt) : t("图片"))}</span>`;
     };
     md.renderer.rules.fence = (tokens, index, options, env, self) => {
       const token = tokens[index];
@@ -214,14 +215,14 @@
   }
 
   function safeFilename(value) {
-    const source = String(value || '附件').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').trim();
-    return (source || '附件').slice(0, 180);
+    const source = String(value || t("附件")).replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').trim();
+    return (source || t("附件")).slice(0, 180);
   }
 
   function safeVisibleError(value) {
     return String(value || '')
-      .replace(/https?:\/\/[^\s<>"']+/gi, '资源链接')
-      .replace(/\b(?:access_token|token|api_key|key|signature|sig|auth|code)=[^\s&#]+/gi, '凭据已隐藏')
+      .replace(/https?:\/\/[^\s<>"']+/gi, t("资源链接"))
+      .replace(/\b(?:access_token|token|api_key|key|signature|sig|auth|code)=[^\s&#]+/gi, t("凭据已隐藏"))
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
@@ -254,7 +255,7 @@
     return {
       id: safeAssetId(placeholder.getAttribute('data-ge-asset-id')),
       path,
-      alt: placeholder.getAttribute('data-ge-alt') || placeholder.textContent.replace(/^图片：?/, '').trim()
+      alt: placeholder.getAttribute('data-ge-alt') ?? placeholder.textContent.replace(/^图片：?/, '').trim()
     };
   }
 
@@ -268,7 +269,7 @@
     let replacement;
     let validatedImage;
     if (imageData && (!asset.mimeType || String(asset.mimeType).toLowerCase().split(';', 1)[0] === imageData.mimeType)) {
-      const imageAlt = alt || String(asset.name || '对话图片');
+      const imageAlt = alt || String(asset.name || t("对话图片"));
       validatedImage = imageData;
       if (placeholder.className === 'ge-ready-image' &&
           placeholder.getAttribute('src') === imageData.dataUrl && placeholder.alt === imageAlt) return;
@@ -280,8 +281,8 @@
       const error = safeVisibleError(asset && asset.error);
       const name = asset && asset.name ? safeFilename(asset.name) : alt;
       const label = asset && asset.status === 'pending' && !error
-        ? `正在读取图片${name ? `：${name}` : ''}`
-        : `图片不可用${name ? `：${name}` : ''}${error ? `（${error}）` : ''}`;
+        ? t("正在读取图片{0}", name ? `：${name}` : '')
+        : t("图片不可用{0}{1}", name ? `：${name}` : '', error ? `（${error}）` : '');
       if (placeholder.className === 'ge-unavailable-image' && placeholder.textContent === label) return;
       replacement = textElement(document, 'span', 'ge-unavailable-image', label);
     }
@@ -293,7 +294,7 @@
     const card = document.createElement('div');
     card.className = 'ge-attachment-card';
     card.setAttribute('data-ge-attachment', 'true');
-    const name = safeFilename(asset.name || '附件');
+    const name = safeFilename(asset.name || t("附件"));
     const data = asset.status === 'ready' ? isAttachmentDataUrl(asset.dataUrl) : null;
     if (data && (!asset.mimeType || String(asset.mimeType).toLowerCase().split(';', 1)[0] === data.mimeType)) {
       const link = document.createElement('a');
@@ -307,8 +308,8 @@
       if (detail) card.append(textElement(document, 'span', 'ge-attachment-meta', detail));
     } else {
       const error = safeVisibleError(asset.error);
-      const reason = error || (asset.status === 'ready' ? '附件类型不支持安全下载' :
-        asset.status === 'pending' ? '正在读取附件' : '附件不可用');
+      const reason = error || (asset.status === 'ready' ? t("附件类型不支持安全下载") :
+        asset.status === 'pending' ? t("正在读取附件") : t("附件不可用"));
       card.append(textElement(document, 'span', 'ge-unavailable-attachment', `${name}（${reason}）`));
     }
     return card;
@@ -392,7 +393,7 @@
       }
       const section = document.createElement('section');
       section.className = 'ge-attachments';
-      section.setAttribute('aria-label', '附件');
+      section.setAttribute('aria-label', t("附件"));
       for (const asset of group.attachments) section.append(renderAttachmentCard(document, asset));
       if (currentSection && currentSection.parentNode === article) {
         if (currentSection.isEqualNode(section)) continue;
@@ -543,7 +544,7 @@
       const visual = api.decodeDilVisual?.(code.textContent);
       if (!visual) continue;
       const scene = api.createDilVisual?.(visual.node, document, { parseSvg: api.parseDiagramSvg });
-      code.parentElement.replaceWith(scene || textElement(document, 'p', 'ge-dil-fallback', visual.text || '图形不可用'));
+      code.parentElement.replaceWith(scene || textElement(document, 'p', 'ge-dil-fallback', visual.text || t("图形不可用")));
     }
     api.restoreStaticDemos?.(container);
     api.restoreFlowDemos?.(container);
@@ -596,7 +597,7 @@
     for (const source of Array.from(container.querySelectorAll('pre[data-ge-mermaid="true"]'))) {
       const rendered = await renderMermaid(source, document, loadMermaid);
       if (!rendered && !source.nextElementSibling?.matches('[data-ge-mermaid-error]')) {
-        source.after(textElement(document, 'p', 'ge-mermaid-error', '图表无法安全渲染；保留 Mermaid 源码。'));
+        source.after(textElement(document, 'p', 'ge-mermaid-error', t("图表无法安全渲染；保留 Mermaid 源码。")));
         source.nextElementSibling.setAttribute('data-ge-mermaid-error', 'true');
       }
     }
@@ -690,13 +691,13 @@
   function loadSnapshotImage(source, ImageCtor) {
     return new Promise((resolve,reject) => {
       const image = new ImageCtor();
-      const timer = root.setTimeout(() => finish(new Error('图片快照加载超时。')),10000);
+      const timer = root.setTimeout(() => finish(new Error(t("图片快照加载超时。"))),10000);
       function finish(error) {
         root.clearTimeout(timer); image.onload = null; image.onerror = null;
         if (error) reject(error); else resolve(image);
       }
       image.onload = () => finish();
-      image.onerror = () => finish(new Error('图片快照加载失败。'));
+      image.onerror = () => finish(new Error(t("图片快照加载失败。")));
       // onload does not depend on a rendering frame. Image.decode() can stay
       // pending in an offscreen document; drawImage performs the final decode.
       image.src = source;
@@ -867,7 +868,7 @@
     const mermaidType = type === 'mermaid' && mermaidSourceType(source);
     if (jobs && type && mermaidType !== 'timeline') {
       const label = type === 'mermaid' ? 'Mermaid diagram' : 'SVG diagram';
-      const node = textElement(clone.ownerDocument, 'p', 'ge-diagram-unavailable', `图表不可用（${label}）`);
+      const node = textElement(clone.ownerDocument, 'p', 'ge-diagram-unavailable', t("图表不可用（{0}）", label));
       block.replaceWith(node);
       if (type === 'svg' || PDF_MERMAID_TYPES.has(mermaidType)) {
         jobs.push({ node, source, type, title: title.slice(0, 150) });
@@ -967,7 +968,7 @@
         continue;
       }
       const fallback = textElement(clone.ownerDocument, 'p', 'ge-dil-fallback',
-        scene.innerText || scene.textContent || '图形不可用');
+        scene.innerText || scene.textContent || t("图形不可用"));
       scene.replaceWith(fallback);
       dilScenes.push({ source, fallback });
     }
@@ -1185,7 +1186,7 @@
         if (!context) return;
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         if (captions.length) fallback.after(textElement(document, 'p', 'ge-dil-caption', captions.join(' ')));
-        replaceWithSnapshotImage(fallback, canvas.toDataURL('image/png'), image.alt || '示意图', size);
+        replaceWithSnapshotImage(fallback, canvas.toDataURL('image/png'), image.alt || t("示意图"), size);
         return;
       }
       const bounds = source.getBoundingClientRect();
@@ -1193,7 +1194,7 @@
       if (!validCanvasSize(size.width, size.height)) return;
       if (new URL(document.URL).pathname.endsWith('/direct-export.html')) {
         const data = await paintOffscreenDil(source, document, size, bounds);
-        if (isRasterDataUrl(data)) replaceWithSnapshotImage(fallback, data, '演示或图表', size);
+        if (isRasterDataUrl(data)) replaceWithSnapshotImage(fallback, data, t("演示或图表"), size);
         return;
       }
       if (!unwrapVendor('html2canvas')) await api.loadVendor?.('math');
@@ -1211,14 +1212,14 @@
         }
       });
       const data = canvas.toDataURL('image/png');
-      if (isRasterDataUrl(data)) replaceWithSnapshotImage(fallback, data, '演示或图表', size);
+      if (isRasterDataUrl(data)) replaceWithSnapshotImage(fallback, data, t("演示或图表"), size);
     } catch (_) {
       // Keep the readable content if Chromium cannot produce a snapshot.
     }
   }
 
   async function snapshotRichContent(container, { onProgress, purpose, includeDiagrams = true } = {}) {
-    if (!container || typeof container.cloneNode !== 'function') throw new TypeError('富内容容器无效');
+    if (!container || typeof container.cloneNode !== 'function') throw new TypeError(t("富内容容器无效"));
     const pdfDiagrams = purpose === 'pdf' && includeDiagrams === true ? [] : null;
     const dilScenes = [];
     const clone = safeSnapshotClone(container, purpose, pdfDiagrams, dilScenes);
@@ -1298,7 +1299,7 @@
         const data = diagramSnapshots[index];
         if (data) replaceWithSnapshotImage(node, data, imageAltFor(node), size);
         else {
-          const fallback = textElement(document, 'pre', 'ge-mermaid-source-fallback', node.getAttribute('data-ge-mermaid-source') || '图表快照不可用。');
+          const fallback = textElement(document, 'pre', 'ge-mermaid-source-fallback', node.getAttribute('data-ge-mermaid-source') || t("图表快照不可用。"));
           node.replaceWith(fallback);
         }
       });
@@ -1313,7 +1314,7 @@
       }
       for (const element of Array.from(clone.querySelectorAll('[data-ge-image-placeholder], [data-ge-image-ref], [data-ge-asset-id], [data-ge-math], [data-ge-mermaid], [data-ge-mermaid-error], [data-ge-snapshot-measuring]'))) {
         if (element.hasAttribute('data-ge-image-placeholder') || element.hasAttribute('data-ge-image-ref') || element.hasAttribute('data-ge-asset-id')) {
-          element.replaceWith(textElement(document, 'span', 'ge-unavailable-image', element.getAttribute('data-ge-alt') || '图片不可用'));
+          element.replaceWith(textElement(document, 'span', 'ge-unavailable-image', element.getAttribute('data-ge-alt') || t("图片不可用")));
         } else if (element.hasAttribute('data-ge-mermaid-error')) {
           element.removeAttribute('data-ge-mermaid-error');
         } else {

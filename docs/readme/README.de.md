@@ -23,7 +23,9 @@ Exportiere KI-Unterhaltungen als ansprechend gesetzte PDFs oder zur Weiterverarb
 
 **2.** Vorschau des paginierten PDFs mit Einstellungen für Schriftgröße, Layoutdichte, Papierformat und Seitenausrichtung.
 
-*Aufgenommen in Chromium mit der entpackten Erweiterung und einem synthetischen Gespräch. Die Oberfläche der Erweiterung ist auf Chinesisch.*
+*Aufgenommen in Chromium mit der entpackten Erweiterung und einem synthetischen Gespräch.*
+
+Die Erweiterung ist standardmäßig auf Englisch eingestellt. Die Sprache lässt sich im Menü **Language** der Erweiterung ändern. Die Screenshots zeigen die englische Oberfläche.
 
 ## Funktionen
 
@@ -42,7 +44,7 @@ Voraussetzung ist Chrome oder Edge auf Basis von Chromium 114 oder neuer. Node.j
    ```
 
 2. Öffne `chrome://extensions` oder `edge://extensions`, aktiviere den Entwicklermodus und lade den Ordner `extension/` als entpackte Erweiterung.
-3. Lade die Gesprächsseite neu. **SELECT** öffnet die Leseansicht. **All**, **Questions** oder **Answers** laden ein PDF im Standardlayout herunter.
+3. Lade die Gesprächsseite neu. **Auswählen** öffnet die Leseansicht. **Alle**, **Fragen** oder **Antworten** laden ein PDF im Standardlayout herunter.
 
 ## Datenschutz und Einschränkungen
 

@@ -289,6 +289,8 @@ async function run() {
         <main><article data-testid="conversation-turn-1"><div data-message-author-role="assistant" data-message-id="a">Synthetic DOM fallback</div></article></main>` });
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const chat = await context.newPage();
     await chat.goto('https://chatgpt.com/c/' + conversationId);
     const pending = context.waitForEvent('page');

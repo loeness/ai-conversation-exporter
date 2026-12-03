@@ -173,6 +173,8 @@ async function run() {
       return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const chat = await context.newPage();
     await chat.goto('https://chatgpt.com' + sharePath);
     const pending = context.waitForEvent('page');

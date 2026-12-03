@@ -280,6 +280,8 @@ async function run() {
       return body ? route.fulfill({ contentType: 'text/html; charset=utf-8', body }) : route.abort();
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const extensionUrl = 'chrome-extension://' + new URL(worker.url()).hostname;
     const popup = await context.newPage();
     await popup.goto(extensionUrl + '/popup.html');

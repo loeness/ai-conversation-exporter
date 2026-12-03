@@ -57,7 +57,9 @@ function isPdfFile(file){
       if(url.pathname==='/backend-api/conversation/selection-fixture')return route.fulfill({contentType:'application/json',body:JSON.stringify(graph)});
       return route.fulfill({contentType:'text/html;charset=utf-8',body:fixture});
     });
-    const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+    const worker = context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const extensionId=new URL(worker.url()).hostname;
     const chat=await context.newPage();
     await chat.goto('https://chatgpt.com/c/selection-fixture');
@@ -141,7 +143,7 @@ function isPdfFile(file){
     const initialMenu=await menuItems();
     assert.equal(initialMenu.role,'menu');
     assert.deepEqual(initialMenu.items.map(item=>item.preset),['all','questions','answers']);
-    assert.deepEqual(initialMenu.items.map(item=>item.text.replace(/\s+\(default\)$/,'')),['All','Questions','Answers']);
+    assert.deepEqual(initialMenu.items.map(item=>item.text.replace(/\s+\(default\)$/,'')),['全部','提问','回答']);
     await chat.screenshot({path:path.join(output,'quick-export-menu.png')});
     assert.deepEqual(await downloads(),[],'hovering the arrow only opens the menu; it does not download');
     assert.equal(readerPages().length,0,'hovering the menu does not open a reader page');

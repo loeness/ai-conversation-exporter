@@ -165,7 +165,9 @@ async function runRound(round, extension, index) {
       }
       return route.abort();
     });
-    const worker=context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     await worker.evaluate(({files,kinds})=>{
       const fallback=globalThis.fetch;
       globalThis.fetch=(url,opts)=>{

@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
   if (globalThis.__gptExporterContentLoaded) return;
   globalThis.__gptExporterContentLoaded = true;
   const SETTINGS_KEY = 'gptExporter.exportSettings';
@@ -18,11 +19,11 @@
   }
 
   function appendCaptureSection(conversation, branch, frames) {
-    const title = '采集的图表与演示';
+    const title = t("采集的图表与演示");
     const id = 'visual-capture-section-' + frames[0].id;
     const entries = frames.map((frame, index) => ({
       frame,
-      label: `画面 ${index + 1}`,
+      label: t("画面 {0}", index + 1),
       target: `gpt-exporter-asset:${frame.id}`
     }));
     const message = {
@@ -59,22 +60,23 @@
     }
     for (const [branch, items] of groups) appendCaptureSection(conversation, branch, items);
     if (skipped) {
-      conversation.warnings = [`${skipped} 张采集画面的所属分支无法确认。请在原分支重新采集。`, ...(conversation.warnings || [])];
+      conversation.warnings = [t("{0} 张采集画面的所属分支无法确认。请在原分支重新采集。", skipped), ...(conversation.warnings || [])];
     }
   }
 
   async function collect() {
+    await api.i18n?.ready;
     const url = location.href;
     const platform = api.getPlatform(url);
-    if (!platform) throw new Error('当前网站暂不支持对话导出。');
+    if (!platform) throw new Error(t("当前网站暂不支持对话导出。"));
     const conversation = platform.id === 'chatgpt' ? await api.collectConversation({document, url}) : api.collectPlatformConversation({document, url});
     const currentUrl = location.href;
-    if (api.capturePageKey(url) !== api.capturePageKey(currentUrl)) throw new Error('对话已切换，请在当前对话重新导出。');
+    if (api.capturePageKey(url) !== api.capturePageKey(currentUrl)) throw new Error(t("对话已切换，请在当前对话重新导出。"));
     if (conversation) {
       conversation.url = currentUrl;
       appendVisualCaptures(conversation);
     }
-    if (!conversation?.messages.length) throw new Error(`未识别到 ${platform.label} 对话消息，请打开具体对话并等待加载；页面结构变化时可能需要更新适配。`);
+    if (!conversation?.messages.length) throw new Error(t("未识别到 {0} 对话消息，请打开具体对话并等待加载；页面结构变化时可能需要更新适配。", platform.label));
     return conversation;
   }
 
@@ -84,13 +86,13 @@
       if (sender.url !== chrome.runtime.getURL('popup.html') || !api.getPlatform(location.href) || !api.visualCapture) {
         respond({ok:false}); return false;
       }
-      respond(api.visualCapture.start({launcher:host}));
-      return false;
+      Promise.resolve(api.i18n?.ready).then(() => respond(api.visualCapture.start({launcher:host})));
+      return true;
     }
     if (message?.type === 'GPT_EXPORTER_GET_VISUAL_CAPTURE') {
       if (sender.tab || sender.url !== chrome.runtime.getURL('src/background.js')) return false;
       const asset = api.visualCapture?.getFrame(message.assetId, message.url);
-      respond(asset ? {ok:true,asset} : {ok:false,error:'采集画面已清除，或原对话页面已关闭、刷新或切换。'});
+      respond(asset ? {ok:true,asset} : {ok:false,error:t("采集画面已清除，或原对话页面已关闭、刷新或切换。")});
       return false;
     }
     if (message?.type === 'GPT_EXPORTER_PROGRESS') {
@@ -98,7 +100,7 @@
       respond({ok:true}); return false;
     }
     if (message?.type === 'GPT_EXPORTER_RESOLVE_ASSET') {
-      if (api.getPlatform(location.href)?.id !== 'chatgpt') { respond({ok:false,error:'此平台暂不支持读取原始附件。'}); return false; }
+      if (api.getPlatform(location.href)?.id !== 'chatgpt') { respond({ok:false,error:t("此平台暂不支持读取原始附件。")}); return false; }
       api.resolveAsset(message.asset,{source:message.source,url:message.url})
         .then(asset=>respond({ok:true,asset})).catch(error=>respond({ok:false,error:error.message}));
       return true;
@@ -130,22 +132,38 @@
   `;
   const split = document.createElement('div'); split.className = 'split';
   const select = document.createElement('button'); select.id = 'gpt-exporter-select'; select.className = 'select'; select.type = 'button';
-  select.textContent = 'SELECT'; select.title = '打开导出页面，选择消息与文件格式'; select.setAttribute('aria-label','打开对话导出页面');
   const toggle = document.createElement('button'); toggle.id = 'gpt-exporter-menu-toggle'; toggle.className = 'toggle'; toggle.type = 'button';
   const arrow = document.createElementNS('http://www.w3.org/2000/svg','svg'); arrow.setAttribute('viewBox','0 0 24 24'); arrow.setAttribute('aria-hidden','true');
   const arrowPath = document.createElementNS('http://www.w3.org/2000/svg','path'); arrowPath.setAttribute('d','M6 9l6 6 6-6'); arrowPath.setAttribute('fill','none'); arrowPath.setAttribute('stroke','currentColor'); arrowPath.setAttribute('stroke-width','2.4'); arrowPath.setAttribute('stroke-linecap','round'); arrowPath.setAttribute('stroke-linejoin','round');
-  arrow.append(arrowPath); toggle.append(arrow); toggle.title = '快捷导出 PDF'; toggle.setAttribute('aria-label','快捷导出范围');
+  arrow.append(arrowPath); toggle.append(arrow);
   toggle.setAttribute('aria-haspopup','menu'); toggle.setAttribute('aria-controls','gpt-exporter-selection-menu'); toggle.setAttribute('aria-expanded','false');
   const menu = document.createElement('div'); menu.id = 'gpt-exporter-selection-menu'; menu.className = 'menu'; menu.hidden = true;
-  menu.setAttribute('role','menu'); menu.setAttribute('aria-label','直接导出 PDF');
+  menu.setAttribute('role','menu');
   const options = document.createElement('div'); options.className = 'options'; options.setAttribute('role','none');
-  const buttons = [['all','All','导出全部消息'],['questions','Questions','仅导出提问'],['answers','Answers','仅导出回答']].map(([preset,label,title]) => {
+  const presets = [["all", "全部", "导出全部消息"], ["questions", "提问", "仅导出提问"], ["answers", "回答", "仅导出回答"]];
+  const buttons = presets.map(([preset]) => {
     const button = document.createElement('button'); button.type = 'button'; button.dataset.preset = preset;
-    button.textContent = label; button.title = title + '，直接保存 PDF'; button.setAttribute('role','menuitem');
+    button.setAttribute('role','menuitem');
     button.addEventListener('click', () => launch(preset)); options.append(button); return button;
   });
   const status = document.createElement('p'); status.className = 'status'; status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
   menu.append(options); split.append(select,toggle,menu); shadow.append(style,split,status); document.documentElement.append(host);
+
+  function refreshLanguage() {
+    host.lang = api.i18n?.language || 'en';
+    select.textContent = busy ? t("正在处理…") : t("选择");
+    select.title = t("打开导出页面，选择消息与文件格式");
+    select.setAttribute('aria-label', t('打开对话导出页面'));
+    toggle.title = t("快捷导出 PDF");
+    toggle.setAttribute('aria-label', t('快捷导出范围'));
+    menu.setAttribute('aria-label', t('直接导出 PDF'));
+    presets.forEach(([, label, title], index) => {
+      buttons[index].textContent = t(label);
+      buttons[index].title = t(title) + t("，直接保存 PDF");
+    });
+  }
+  refreshLanguage();
+  api.i18n?.subscribe(refreshLanguage);
 
   function setToolbarVisibility(visible) { host.hidden = !visible; }
   try {
@@ -209,19 +227,19 @@
   function setBusy(value) {
     busy = value;
     for (const button of [select,toggle,...buttons]) button.disabled = value;
-    select.textContent = value ? '正在处理…' : 'SELECT';
+    select.textContent = value ? t("正在处理…") : t("选择");
   }
   async function launch(preset) {
     if (busy) return;
     const returnFocus = shadow.activeElement === select || shadow.activeElement === toggle || buttons.includes(shadow.activeElement);
     setBusy(true); closeMenu();
-    status.textContent = preset ? '正在读取对话并生成 PDF…' : '正在读取对话…';
+    status.textContent = preset ? t("正在读取对话并生成 PDF…") : t("正在读取对话…");
     try {
       const conversation = await collect();
       const response = await chrome.runtime.sendMessage(preset ? {type:'GPT_EXPORTER_QUICK',conversation,preset,format:'pdf'} : {type:'GPT_EXPORTER_OPEN',conversation});
-      if (!response?.ok) throw new Error(response?.error || '导出失败，请重试。');
-      status.textContent = preset ? `已导出 ${response.count} 条消息为 PDF${response.missingAssets ? `；${response.missingAssets} 个媒体缺失，文件中保留提示` : ''}。` : '';
-    } catch (error) { status.textContent = error.message || '扩展已更新，请刷新本页后重试。'; }
+      if (!response?.ok) throw new Error(response?.error || t("导出失败，请重试。"));
+      status.textContent = preset ? t("已导出 {0} 条消息为 PDF{1}。", response.count, response.missingAssets ? t("；{0} 个媒体缺失，文件中保留提示", response.missingAssets) : '') : '';
+    } catch (error) { status.textContent = error.message || t("扩展已更新，请刷新本页后重试。"); }
     finally {
       setBusy(false);
       if (returnFocus && [host,document.body].includes(document.activeElement)) (preset ? toggle : select).focus();

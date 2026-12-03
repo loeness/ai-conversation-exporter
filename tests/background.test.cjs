@@ -32,7 +32,7 @@ function setup(options = {}) {
       async search(){return [{state:options.interrupted?'interrupted':'complete',...(options.interrupted?{error:'USER_CANCELED'}:{})}];},
       async cancel(){},onChanged:{addListener(value){downloadListeners.add(value);},removeListener(value){downloadListeners.delete(value);}}}
   };
-  vm.runInNewContext(platformsSource + '\n' + source, {chrome, TextEncoder, URL, importScripts(value){assert.equal(value,'platforms.js');},crypto: require('node:crypto').webcrypto, Date,atob:options.atob||atob,btoa,AbortSignal,setTimeout,clearTimeout,setInterval,clearInterval,
+  vm.runInNewContext(platformsSource + '\n' + source, {chrome, TextEncoder, URL, importScripts(...files){assert.ok(files.every(file => ['platforms.js', 'locales.generated.js', 'i18n.js'].includes(file)));},crypto: require('node:crypto').webcrypto, Date,atob:options.atob||atob,btoa,AbortSignal,setTimeout,clearTimeout,setInterval,clearInterval,
     fetch:options.fetch||async function(){throw new Error('network disabled in test');}});
   function send(message, sender = {id: 'test-id', url: 'https://chatgpt.com/c/test'}) {
     return new Promise(resolve => { const pending = listener(message, sender, resolve); if (pending === false) resolve(undefined); });

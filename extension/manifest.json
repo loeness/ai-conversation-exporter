@@ -1,32 +1,113 @@
 {
   "manifest_version": 3,
-  "name": "AI 对话导出器 · AI Conversation Exporter",
-  "version": "1.5.1",
+  "name": "AI Conversation Exporter",
+  "version": "1.6.0",
   "minimum_chrome_version": "114",
-  "description": "本地导出 ChatGPT、Claude、Qwen、DeepSeek、Kimi、Gemini、豆包和 Grok 对话，支持 PDF、Markdown、HTML 等格式。",
-  "permissions": ["storage", "activeTab", "scripting", "offscreen", "downloads", "clipboardWrite"],
-  "background": { "service_worker": "src/background.js" },
-  "action": {
-    "default_title": "AI 对话导出器 · 导出当前对话",
-    "default_popup": "popup.html",
-    "default_icon": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"}
+  "description": "Export ChatGPT, Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao, and Grok conversations locally to PDF, Markdown, HTML, and more.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "offscreen",
+    "downloads",
+    "clipboardWrite"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
   },
-  "icons": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
-  "host_permissions": ["https://chatgpt.com/*", "https://chat.openai.com/*", "https://claude.ai/*", "https://chat.qwen.ai/*", "https://chat.deepseek.com/*", "https://kimi.ai/*", "https://www.kimi.ai/*", "https://kimi.com/*", "https://www.kimi.com/*", "https://kimi.moonshot.cn/*", "https://gemini.google.com/*", "https://www.doubao.com/*", "https://doubao.com/*", "https://grok.com/*", "https://*.oaiusercontent.com/*", "https://*.blob.core.windows.net/*"],
-  "content_scripts": [{
-    "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
-    "js": ["src/page-bridge.js"],
-    "world": "MAIN",
-    "run_at": "document_start"
-  }, {
-    "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
-    "js": ["src/platforms.js", "src/conversation.js", "vendor/acorn.js", "src/octane-transcript.js", "src/comparison-extractor.js", "src/dil-projection.js", "src/comparison-views.js", "src/history.js", "src/visual-capture.js", "src/content.js"],
-    "run_at": "document_idle"
-  }, {
-    "matches": ["https://claude.ai/*", "https://chat.qwen.ai/*", "https://chat.deepseek.com/*", "https://kimi.ai/*", "https://www.kimi.ai/*", "https://kimi.com/*", "https://www.kimi.com/*", "https://kimi.moonshot.cn/*", "https://gemini.google.com/*", "https://www.doubao.com/*", "https://doubao.com/*", "https://grok.com/*"],
-    "js": ["src/platforms.js", "src/conversation.js", "src/visual-capture.js", "src/content.js"],
-    "run_at": "document_idle"
-  }],
+  "action": {
+    "default_title": "AI Conversation Exporter · Export the current conversation",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://claude.ai/*",
+    "https://chat.qwen.ai/*",
+    "https://chat.deepseek.com/*",
+    "https://kimi.ai/*",
+    "https://www.kimi.ai/*",
+    "https://kimi.com/*",
+    "https://www.kimi.com/*",
+    "https://kimi.moonshot.cn/*",
+    "https://gemini.google.com/*",
+    "https://www.doubao.com/*",
+    "https://doubao.com/*",
+    "https://grok.com/*",
+    "https://*.oaiusercontent.com/*",
+    "https://*.blob.core.windows.net/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": [
+        "src/page-bridge.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": [
+        "src/locales.generated.js",
+        "src/i18n.js",
+        "src/platforms.js",
+        "src/conversation.js",
+        "vendor/acorn.js",
+        "src/octane-transcript.js",
+        "src/comparison-extractor.js",
+        "src/dil-projection.js",
+        "src/comparison-views.js",
+        "src/history.js",
+        "src/visual-capture.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://claude.ai/*",
+        "https://chat.qwen.ai/*",
+        "https://chat.deepseek.com/*",
+        "https://kimi.ai/*",
+        "https://www.kimi.ai/*",
+        "https://kimi.com/*",
+        "https://www.kimi.com/*",
+        "https://kimi.moonshot.cn/*",
+        "https://gemini.google.com/*",
+        "https://www.doubao.com/*",
+        "https://doubao.com/*",
+        "https://grok.com/*"
+      ],
+      "js": [
+        "src/locales.generated.js",
+        "src/i18n.js",
+        "src/platforms.js",
+        "src/conversation.js",
+        "src/visual-capture.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
   "content_security_policy": {
     "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://chatgpt.com https://chat.openai.com https://*.oaiusercontent.com https://*.blob.core.windows.net; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
   }

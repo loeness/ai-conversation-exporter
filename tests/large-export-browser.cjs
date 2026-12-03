@@ -183,6 +183,8 @@ async function run() {
       return route.abort();
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker', { timeout: 30000 });
+    // Keep the Chinese regression fixtures in their original interface locale.
+    await worker.evaluate(() => chrome.storage.local.set({'gptExporter.interfaceLanguage':'zh-CN'}));
     const chat = await context.newPage();
     // Worker fetches are outside Playwright page routing. Stub only the signed fixture files.
     await worker.evaluate(() => {

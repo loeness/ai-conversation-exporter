@@ -1,5 +1,6 @@
 (function attachExportSettings(root) {
   'use strict';
+  const t = (key, ...args) => globalThis.GptExporter?.i18n?.t(key, ...args) ?? key.replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
   const api = root.GptExporter || (root.GptExporter = {});
   const KEY = 'gptExporter.exportSettings';
   const defaults = Object.freeze({
@@ -45,11 +46,11 @@
     const options = normalize(settings);
     const safe = value => String(value || '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-')
       .replace(/\s+/g, ' ').replace(/[. ]+$/g, '').trim();
-    const base = safe(title) || '对话导出';
+    const base = safe(title) || t("对话导出");
     const prefix = options.filenameFormat === 'date-title' ? new Date().toISOString().slice(0, 10) :
       options.filenameFormat === 'custom-title' ? safe(options.customFilenamePrefix) : '';
     const cleanExtension = /^[a-z0-9]{1,8}$/i.test(String(extension)) ? String(extension).toLowerCase() : 'txt';
-    return (safe(prefix ? `${prefix}-${base}` : base).slice(0, 100).replace(/[. ]+$/g, '') || '对话导出') + '.' + cleanExtension;
+    return (safe(prefix ? `${prefix}-${base}` : base).slice(0, 100).replace(/[. ]+$/g, '') || t("对话导出")) + '.' + cleanExtension;
   }
 
   function formatTimestamp(value, settings) {
