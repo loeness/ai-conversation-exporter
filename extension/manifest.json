@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Conversation Exporter",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "minimum_chrome_version": "114",
   "description": "Export ChatGPT, Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao, and Grok conversations locally to PDF, Markdown, HTML, and more.",
   "permissions": [
@@ -13,7 +13,7 @@
     "clipboardWrite"
   ],
   "background": {
-    "service_worker": "src/background.js"
+    "service_worker": "src/runtime/background.js"
   },
   "action": {
     "default_title": "AI Conversation Exporter · Export the current conversation",
@@ -56,7 +56,7 @@
         "https://chat.openai.com/*"
       ],
       "js": [
-        "src/page-bridge.js"
+        "src/conversation/page-bridge.js"
       ],
       "world": "MAIN",
       "run_at": "document_start"
@@ -67,18 +67,18 @@
         "https://chat.openai.com/*"
       ],
       "js": [
-        "src/locales.generated.js",
-        "src/i18n.js",
-        "src/platforms.js",
-        "src/conversation.js",
+        "src/i18n/locales.generated.js",
+        "src/i18n/i18n.js",
+        "src/conversation/platforms.js",
+        "src/conversation/conversation.js",
         "vendor/acorn.js",
-        "src/octane-transcript.js",
-        "src/comparison-extractor.js",
-        "src/dil-projection.js",
-        "src/comparison-views.js",
-        "src/history.js",
-        "src/visual-capture.js",
-        "src/content.js"
+        "src/conversation/octane-transcript.js",
+        "src/conversation/comparison-extractor.js",
+        "src/rendering/dil-projection.js",
+        "src/rendering/comparison-views.js",
+        "src/conversation/history.js",
+        "src/rendering/visual-capture.js",
+        "src/runtime/content.js"
       ],
       "run_at": "document_idle"
     },
@@ -98,12 +98,12 @@
         "https://grok.com/*"
       ],
       "js": [
-        "src/locales.generated.js",
-        "src/i18n.js",
-        "src/platforms.js",
-        "src/conversation.js",
-        "src/visual-capture.js",
-        "src/content.js"
+        "src/i18n/locales.generated.js",
+        "src/i18n/i18n.js",
+        "src/conversation/platforms.js",
+        "src/conversation/conversation.js",
+        "src/rendering/visual-capture.js",
+        "src/runtime/content.js"
       ],
       "run_at": "document_idle"
     }

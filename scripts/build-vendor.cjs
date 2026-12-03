@@ -31,7 +31,7 @@ function writeNotice(filename, contents) {
   fs.mkdirSync(path.join(out, 'fonts'), {recursive: true});
   const builds = await Promise.all(bundles.map(([entry, filename]) => esbuild.build({
     absWorkingDir: repo,
-    entryPoints: [path.join(__dirname, entry)],
+    entryPoints: [path.join(__dirname, 'vendor', entry)],
     outfile: path.join(out, filename),
     bundle: true,
     platform: 'browser',

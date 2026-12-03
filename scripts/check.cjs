@@ -11,9 +11,21 @@ function exists(relative) {
   const target = path.resolve(root, relative);
   if (!target.startsWith(root + path.sep) || !fs.statSync(target).isFile()) throw new Error('Invalid resource: ' + relative);
 }
-const files = [manifest.background.service_worker, manifest.action.default_popup, 'direct-export.html',
+const files = [manifest.background.service_worker, manifest.action.default_popup, 'reader.html', 'direct-export.html',
   ...Object.values(manifest.icons), ...manifest.content_scripts.flatMap(item => item.js)];
 files.forEach(exists);
+// A classic MV3 worker resolves importScripts paths relative to its own file.
+const worker = manifest.background.service_worker;
+const workerSource = fs.readFileSync(path.join(root, worker), 'utf8');
+for (const call of workerSource.matchAll(/\bimportScripts\(([^)]*)\)/g)) {
+  const args = call[1].trim();
+  if (!/^(?:['"][^'"]+['"])(?:\s*,\s*['"][^'"]+['"])*$/.test(args)) {
+    throw new Error('Worker imports must use static local paths');
+  }
+  for (const [, resource] of args.matchAll(/['"]([^'"]+)['"]/g)) {
+    exists(path.posix.join(path.posix.dirname(worker), resource));
+  }
+}
 const {bundlesSha256, font, codeFont} = JSON.parse(fs.readFileSync(path.join(root, 'vendor/provenance.json')));
 for (const {name, sha256} of [font, codeFont]) {
   const relative = 'vendor/fonts/' + name;
@@ -46,7 +58,7 @@ for (const file of walk(root)) {
   }
 }
 const registry = {URL};
-vm.runInNewContext(fs.readFileSync(path.join(root,'src/platforms.js'),'utf8'),registry);
+vm.runInNewContext(fs.readFileSync(path.join(root,'src/conversation/platforms.js'),'utf8'),registry);
 const websites = registry.GptExporter.supportedPlatforms.flatMap(platform => Array.from(platform.hosts,host => 'https://' + host + '/*'));
 const allowedHosts=[...websites,'https://*.oaiusercontent.com/*','https://*.blob.core.windows.net/*'];
 if (JSON.stringify([...manifest.host_permissions].sort())!==JSON.stringify(allowedHosts.sort())||manifest.externally_connectable) throw new Error('Unexpected host permissions');

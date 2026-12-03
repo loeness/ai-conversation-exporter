@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://github.com/loeness/GptExporter/actions/workflows/check.yml"><img src="https://github.com/loeness/GptExporter/actions/workflows/check.yml/badge.svg" alt="原始碼檢查"></a>
-  <a href="../../LICENSE">MIT 授權</a> · <a href="../../README.md#version-history">v1.6.1</a> · Chrome &amp; Edge
+  <a href="../../LICENSE">MIT 授權</a> · <a href="../../README.md#version-history">v1.6.2</a> · Chrome &amp; Edge
 </p>
 
 <p align="center">
@@ -96,7 +96,7 @@ GptExporter 是一款在本機處理資料的瀏覽器擴充功能。你可以�
 
 ## 版本紀錄
 
-完整版本紀錄請見[英文首頁](../../README.md#version-history)。1.6.1 在擴充功能與 README 新增繁體中文。1.6.0 將英文設為預設介面，並在擴充功能中提供語言切換。1.5.1 改善獨立 SVG、Mermaid、原生圖表與快速 PDF 匯出，也新增三輪混合圖形壓力測試。
+完整版本紀錄請見[變更紀錄](../../CHANGELOG.md)。1.6.2 整理原始碼與測試目錄，並加入貢獻指南及 Chromium 自動檢查；安裝路徑不變。1.6.1 在擴充功能與 README 新增繁體中文。1.6.0 將英文設為預設介面，並在擴充功能中提供語言切換。1.5.1 改善獨立 SVG、Mermaid、原生圖表與快速 PDF 匯出，也新增三輪混合圖形壓力測試。
 
 ## 開發與測試
 
