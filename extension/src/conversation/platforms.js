@@ -367,14 +367,32 @@
     }
   }
 
-  function copySafeSubtree(sourceNode, targetDoc, baseUrl) {
+  function copyDiagram(source, targetDoc) {
+    if (source.namespaceURI !== "http://www.w3.org/2000/svg" ||
+        isHiddenOrChrome(source) || isExcludedContentElement(source) ||
+        source.closest(CLONE_REMOVALS + ",mjx-container,.katex")) return null;
+    const markup = source.outerHTML;
+    // Require a bounded, explicitly labeled illustration; never import original SVG nodes.
+    if (!markup || markup.length > 200000) return null;
+    const diagram = namespace.parseDiagramSvg?.(markup, source.ownerDocument);
+    if (!diagram?.title || diagram.size.width < 100 || diagram.size.height < 50) return null;
+    const pre = targetDoc.createElement("pre");
+    const code = targetDoc.createElement("code");
+    code.className = "language-svg";
+    code.textContent = diagram.svg.outerHTML;
+    pre.appendChild(code);
+    return pre;
+  }
+
+  function copySafeSubtree(sourceNode, targetDoc, baseUrl, context) {
     if (!sourceNode) return null;
     if (sourceNode.nodeType === 3) return targetDoc.createTextNode(sourceNode.nodeValue || "");
     if (sourceNode.nodeType !== 1) return null;
 
     const sourceElement = sourceNode;
-    if (shouldDropElement(sourceElement)) return null;
     const sourceTag = String(sourceElement.localName || sourceElement.tagName || "").toLowerCase();
+    if (sourceTag === "svg") return context.allowDiagram ? copyDiagram(sourceElement, targetDoc) : null;
+    if (shouldDropElement(sourceElement)) return null;
     const targetTag = safeTargetTag(sourceElement);
     if (!targetTag) return null;
     const targetElement = targetDoc.createElement(targetTag);
@@ -387,9 +405,11 @@
       if (href) targetElement.setAttribute("href", href);
     } else if (sourceTag === "img" && targetTag === "img") {
       const alt = sourceElement.getAttribute("alt");
-      const dataSrc = sourceElement.getAttribute("data-src") || sourceElement.getAttribute("src");
+      const dataSrc = sourceElement.currentSrc || sourceElement.getAttribute("data-src") || sourceElement.getAttribute("src");
       if (alt !== null) targetElement.setAttribute("alt", alt);
       if (dataSrc) targetElement.setAttribute("data-src", dataSrc);
+      const id = context.captureImage?.(sourceElement, context.messageId);
+      if (id) namespace.registerLocalImage?.(targetElement, id);
     } else if ((sourceTag === "pre" || sourceTag === "code") && sourceElement.hasAttribute("data-language")) {
       targetElement.setAttribute("data-language", sourceElement.getAttribute("data-language") || "");
     } else if (sourceTag === "ol" && sourceElement.hasAttribute("start")) {
@@ -409,14 +429,14 @@
 
     if (sourceTag !== "img") {
       for (const child of Array.from(sourceElement.childNodes || [])) {
-        const safeChild = copySafeSubtree(child, targetDoc, baseUrl);
+        const safeChild = copySafeSubtree(child, targetDoc, baseUrl, context);
         if (safeChild) targetElement.appendChild(safeChild);
       }
     }
     return targetElement;
   }
 
-  function createParserDocument(doc, url, candidates, definition) {
+  function createParserDocument(doc, url, candidates, definition, captureImage) {
     const parsedDoc = isolatedDocument(doc, url);
     if (!parsedDoc) return null;
     const main = parsedDoc.createElement("main");
@@ -433,7 +453,7 @@
       wrapper.setAttribute("data-message-author-role", candidate.role);
       wrapper.setAttribute("data-message-id", messageId);
 
-      const safeContent = copySafeSubtree(candidate.content, parsedDoc, url);
+      const safeContent = copySafeSubtree(candidate.content, parsedDoc, url, {allowDiagram:candidate.role === "assistant", captureImage, messageId});
       if (!safeContent) continue;
       wrapper.appendChild(safeContent);
       main.appendChild(wrapper);
@@ -486,10 +506,10 @@
     const platform = getPlatform(url);
     if (!platform || platform.id === "chatgpt" || !doc || doc.nodeType !== 9) return null;
     const definition = byId.get(platform.id);
-    const warnings = WARNINGS.map(key => t(key));
+    const warnings = (options.captureImage ? [...WARNINGS.slice(0, 2), "仅嵌入浏览器允许读取的已加载图片；其他媒体保留链接或替代文字。"] : WARNINGS).map(key => t(key));
     const scope = findScope(doc, definition);
     const candidates = scope ? selectedMessages(scope, definition) : [];
-    const parsedDoc = createParserDocument(doc, url, candidates, definition);
+    const parsedDoc = createParserDocument(doc, url, candidates, definition, options.captureImage);
     let messages = [];
 
     if (parsedDoc && typeof namespace.extractConversation === "function") {

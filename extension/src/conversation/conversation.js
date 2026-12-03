@@ -140,10 +140,16 @@
     }
   }
 
+  const localImageReferences = new WeakMap();
+  namespace.registerLocalImage = (element, id) => {
+    if (/^visual-capture-[0-9a-f-]{36}$/i.test(id)) localImageReferences.set(element, id);
+  };
+
   function imageInfo(element, doc) {
     const alt = normalizeWhitespace(element.getAttribute("alt") || "").trim();
     const source = element.getAttribute("src") || element.getAttribute("data-src") || "";
-    return { alt, url: allowedUrl(source, doc, true) };
+    const captureId = localImageReferences.get(element);
+    return { alt, url: captureId ? `gpt-exporter-asset:${captureId}` : allowedUrl(source, doc, true) };
   }
 
   function isMathElement(element) {
@@ -171,14 +177,14 @@
 
   function getLanguage(pre) {
     const code = pre.querySelector("code");
-    const candidates = [
-      code && code.getAttribute("class"),
-      code && code.getAttribute("data-language"),
-      pre.getAttribute("data-language"),
-      pre.getAttribute("class")
-    ].filter(Boolean).join(" ");
-    const match = candidates.match(/(?:language|lang)-([a-z0-9_+#.-]+)/i) || candidates.match(/(?:^|\s)(?:language|lang)=([a-z0-9_+#.-]+)/i);
-    return match ? match[1].replace(/[^a-z0-9_+#.-]/gi, "") : "";
+    for (const [element, attribute] of [[code, "class"], [code, "data-language"], [pre, "data-language"], [pre, "class"]]) {
+      const value = (element?.getAttribute(attribute) || "").trim();
+      const match = attribute === "data-language"
+        ? value.match(/^(?:(?:language|lang)[-=])?([a-z0-9_+#.-]+)$/i)
+        : value.match(/(?:^|\s)(?:language|lang)[-=]([a-z0-9_+#.-]+)/i);
+      if (match) return match[1].toLowerCase();
+    }
+    return "";
   }
 
   function rawCodeText(pre) {

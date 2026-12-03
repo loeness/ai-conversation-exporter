@@ -2,7 +2,7 @@
   <img src="../../extension/icons/icon128.png" alt="" width="76">
 </p>
 
-<h1 align="center">GptExporter</h1>
+<h1 align="center">AI Conversation Exporter</h1>
 
 <p align="center"><strong>不用離開瀏覽器，就能把 AI 對話整理成版面清楚的 PDF。</strong></p>
 
@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/loeness/GptExporter/actions/workflows/check.yml"><img src="https://github.com/loeness/GptExporter/actions/workflows/check.yml/badge.svg" alt="原始碼檢查"></a>
-  <a href="../../LICENSE">MIT 授權</a> · <a href="../../README.md#version-history">v1.6.2</a> · Chrome &amp; Edge
+  <a href="https://github.com/loeness/ai-conversation-exporter/actions/workflows/check.yml"><img src="https://github.com/loeness/ai-conversation-exporter/actions/workflows/check.yml/badge.svg" alt="原始碼檢查"></a>
+  <a href="../../LICENSE">MIT 授權</a> · <a href="../../README.md#version-history">v1.7.0</a> · Chrome &amp; Edge
 </p>
 
 <p align="center">
@@ -31,12 +31,12 @@
   <a href="#開發與測試">開發與測試</a>
 </p>
 
-GptExporter 是一款在本機處理資料的瀏覽器擴充功能。你可以挑選要保留的訊息、調整版面，並在下載前核對實際分頁。支援的圖表、插圖、圖片與數學公式會隨對話一併匯出。
+AI Conversation Exporter 是一款在本機處理資料的瀏覽器擴充功能。你可以挑選要保留的訊息、調整版面，並在下載前核對實際分頁。支援的圖表、插圖、圖片與數學公式會隨對話一併匯出。
 
 ## 實際畫面
 
 <p align="center">
-  <a href="../screenshots/reader-rendered-visuals-en.png"><img src="../screenshots/reader-rendered-visuals-en.png" alt="GptExporter 閱讀器的英文介面：左側可挑選訊息，右側顯示數學公式、Mermaid 流程圖、SVG 卡片和原生長條圖" width="1200"></a>
+  <a href="../screenshots/reader-rendered-visuals-en.png"><img src="../screenshots/reader-rendered-visuals-en.png" alt="AI Conversation Exporter 閱讀器的英文介面：左側可挑選訊息，右側顯示數學公式、Mermaid 流程圖、SVG 卡片和原生長條圖" width="1200"></a>
 </p>
 
 **1. 在閱讀器挑選匯出內容。** 勾選訊息或切換 ChatGPT 對話分支，並在文字旁確認公式、Mermaid 流程圖、SVG 卡片與原生長條圖是否正確呈現。
@@ -66,12 +66,12 @@ GptExporter 是一款在本機處理資料的瀏覽器擴充功能。你可以�
 
 ## 快速開始
 
-**需求：** 採用 Chromium 114 或更新版本的 Chrome 或 Edge。擴充功能以原始碼提供，使用時不需要 Node.js、建置步驟、GptExporter 帳號或 API 金鑰。
+**需求：** 採用 Chromium 114 或更新版本的 Chrome 或 Edge。擴充功能以原始碼提供，使用時不需要 Node.js、建置步驟、AI Conversation Exporter 帳號或 API 金鑰。
 
 1. 複製儲存庫：
 
    ```sh
-   git clone https://github.com/loeness/GptExporter.git
+   git clone https://github.com/loeness/ai-conversation-exporter.git
    ```
 
 2. 開啟 `chrome://extensions` 或 `edge://extensions`，啟用開發人員模式。選擇載入未封裝的擴充功能，並指定儲存庫內的 **`extension/`** 資料夾。
@@ -79,24 +79,25 @@ GptExporter 是一款在本機處理資料的瀏覽器擴充功能。你可以�
 
 預設介面是英文。在瀏覽器工具列點選擴充功能圖示，開啟 **Export settings → Language** 並選擇 **繁體中文**。切換後，**Select** 會顯示為 **選擇**，快速匯出的選項為 **全部／提問／回答**。語言偏好儲存在本機，不會翻譯原始對話。
 
-更新已載入的擴充功能時，在儲存庫目錄執行 `git pull --ff-only`，接著在瀏覽器的擴充功能頁面重新載入 GptExporter，最後重新整理對話頁面。
+更新已載入的擴充功能時，在儲存庫目錄執行 `git pull --ff-only`，接著在瀏覽器的擴充功能頁面重新載入 AI Conversation Exporter，最後重新整理對話頁面。
 
 ## 相容性與限制
 
 | 平台 | 可讀取的內容 |
 | --- | --- |
+| **Claude、Gemini、Grok** | 讀取目前已載入且能辨識的訊息。支援的圖表和公式會在本機呈現；已載入且可由瀏覽器讀取像素的圖片可以嵌入。 |
 | **ChatGPT** | 目前對話可取得的結構化歷史與分支。如果只能讀取頁面，閱讀器會標示為部分資料。分享對話與暫時對話的可用範圍取決於頁面提供的內容。 |
-| **Claude、Qwen、DeepSeek、Kimi、Gemini、豆包、Grok** | 目前頁面已載入且能辨識的訊息。較早的訊息可能要先手動載入；原始媒體檔的可用性依平台而異。 |
+| **Qwen、DeepSeek、Kimi、豆包** | 讀取目前已載入且能辨識的訊息，媒體的可用性依平台而異。 |
 
-支援的網域與細節請見[平台對照表](../platforms.md)。GptExporter 不是整個帳號的備份工具，無法復原已刪除的訊息、無權存取的內容或過期附件，也無法重建所有互動元件。
+支援的網域與細節請見[平台對照表](../platforms.md)。AI Conversation Exporter 不是整個帳號的備份工具，無法復原已刪除的訊息、無權存取的內容或過期附件，也無法重建所有互動元件。
 
 ## 隱私
 
-圖表繪製、檔案產生及手動截圖裁切都在瀏覽器內完成，沒有 GptExporter 轉檔伺服器、遙測或付款系統。擴充功能使用目前開啟的 ChatGPT 登入工作階段，向原服務取得可用的對話資料與媒體。預覽資料保存在瀏覽器的工作階段儲存空間；本機儲存空間用來保留偏好設定。權限與資料流程請見[架構說明](../architecture.md)及[簡體中文技術說明](README.zh-CN.md)。
+圖表繪製、檔案產生及手動截圖裁切都在瀏覽器內完成，沒有 AI Conversation Exporter 轉檔伺服器、遙測或付款系統。擴充功能使用目前開啟的 ChatGPT 登入工作階段，向原服務取得可用的對話資料與媒體。預覽資料保存在瀏覽器的工作階段儲存空間；本機儲存空間用來保留偏好設定。權限與資料流程請見[架構說明](../architecture.md)及[簡體中文技術說明](README.zh-CN.md)。
 
 ## 版本紀錄
 
-完整版本紀錄請見[變更紀錄](../../CHANGELOG.md)。1.6.2 整理原始碼與測試目錄，並加入貢獻指南及 Chromium 自動檢查；安裝路徑不變。1.6.1 在擴充功能與 README 新增繁體中文。1.6.0 將英文設為預設介面，並在擴充功能中提供語言切換。1.5.1 改善獨立 SVG、Mermaid、原生圖表與快速 PDF 匯出，也新增三輪混合圖形壓力測試。
+完整版本紀錄請見[變更紀錄](../../CHANGELOG.md)。1.7.0 將專案更名為 AI Conversation Exporter，並改善三個主要平台的視覺匯出。1.6.2 整理原始碼與測試目錄，並加入貢獻指南及 Chromium 自動檢查；安裝路徑不變。1.6.1 在擴充功能與 README 新增繁體中文。1.6.0 將英文設為預設介面，並在擴充功能中提供語言切換。1.5.1 改善獨立 SVG、Mermaid、原生圖表與快速 PDF 匯出，也新增三輪混合圖形壓力測試。
 
 ## 開發與測試
 
@@ -120,4 +121,4 @@ node scripts/capture-readme.cjs
 
 壓力測試以 8、80、198 則訊息分三輪檢查閱讀器、PDF 預覽下載和快速 PDF。其他測試指令請見 [package.json](../../package.json)。若修改繪製相關依賴，請執行 `npm run build:vendor` 重新產生本機套件和授權聲明。依賴套件及字型來源記錄於[依賴來源清單](../../extension/vendor/provenance.json)。
 
-GptExporter 是獨立專案，與支援的 AI 服務無隸屬關係，並採用 [MIT 授權](../../LICENSE)。
+AI Conversation Exporter 是獨立專案，與支援的 AI 服務無隸屬關係，並採用 [MIT 授權](../../LICENSE)。

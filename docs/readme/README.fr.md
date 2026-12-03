@@ -1,4 +1,4 @@
-# GptExporter
+# AI Conversation Exporter
 
 <p align="center">
   <a href="../../README.md">English</a> ·
@@ -12,7 +12,7 @@
   <a href="README.de.md">Deutsch</a>
 </p>
 
-Transformez vos conversations avec une IA en PDF soignés ou en fichiers réutilisables. GptExporter est une extension libre pour Chrome et Edge qui traite les exports dans votre navigateur.
+Transformez vos conversations avec une IA en PDF soignés ou en fichiers réutilisables. AI Conversation Exporter est une extension libre pour Chrome et Edge qui traite les exports dans votre navigateur.
 
 ## Aperçu de l’extension
 
@@ -32,16 +32,16 @@ L’interface est en anglais par défaut. Utilisez le menu **Language** de l’e
 
 - **PDF personnalisable.** Sélectionnez les messages et ajustez la mise en page. Le fichier téléchargé correspond à l’aperçu paginé et son texte reste consultable par recherche.
 - **Formules et illustrations.** Retrouvez dans vos exports les formules LaTeX, les diagrammes Mermaid, les SVG et les images compatibles. Les éléments interactifs pris en charge deviennent des images fixes.
-- **Formats réutilisables.** Exportez au format PDF, Markdown, HTML, TXT, JSON ou CSV depuis ChatGPT, Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao et Grok.
+- **Formats réutilisables.** Exportez au format PDF, Markdown, HTML, TXT, JSON ou CSV depuis Claude, Gemini, Grok, ChatGPT, Qwen, DeepSeek, Kimi et Doubao.
 
 ## Installation depuis le code source
 
-Chrome ou Edge basé sur Chromium 114 ou ultérieur est requis. Aucun compte GptExporter, aucune clé API, aucune compilation et aucune installation de Node.js ne sont nécessaires.
+Chrome ou Edge basé sur Chromium 114 ou ultérieur est requis. Aucun compte AI Conversation Exporter, aucune clé API, aucune compilation et aucune installation de Node.js ne sont nécessaires.
 
 1. Clonez le dépôt.
 
    ```sh
-   git clone https://github.com/loeness/GptExporter.git
+   git clone https://github.com/loeness/ai-conversation-exporter.git
    ```
 
 2. Ouvrez `chrome://extensions` ou `edge://extensions`, activez le mode développeur et chargez l’extension non empaquetée en sélectionnant le dossier `extension/` du dépôt.

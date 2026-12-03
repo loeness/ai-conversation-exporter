@@ -480,5 +480,6 @@
   "正在录制。每步停留约 2 秒，看到计数增加后再继续。": "Recording. Wait about two seconds at each step until the frame count increases.",
   "已撤销最后一帧。": "Last frame removed.",
   "已清空截图。": "Captures cleared.",
-  "点击框选区域开始。": "Choose Select region to begin."
+  "点击框选区域开始。": "Choose Select region to begin.",
+  "仅嵌入浏览器允许读取的已加载图片；其他媒体保留链接或替代文字。": "Loaded images are embedded only when readable by the browser. Other media is kept as links or alternative text."
 }

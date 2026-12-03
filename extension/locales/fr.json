@@ -480,5 +480,6 @@
   "生成 PDF 文件": "Générer le fichier PDF",
   "正在{0}{1}…": "En cours : {0}{1}…",
   "附件读取失败。": "Impossible de charger la pièce jointe.",
-  "已有快捷导出正在处理，请稍后重试。": "Un export rapide est déjà en cours. Réessayez dans un instant."
+  "已有快捷导出正在处理，请稍后重试。": "Un export rapide est déjà en cours. Réessayez dans un instant.",
+  "仅嵌入浏览器允许读取的已加载图片；其他媒体保留链接或替代文字。": "Les images chargées sont intégrées si le navigateur peut les lire. Les autres médias restent sous forme de liens ou de texte alternatif."
 }

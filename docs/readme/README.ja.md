@@ -1,4 +1,4 @@
-# GptExporter
+# AI Conversation Exporter
 
 <p align="center">
   <a href="../../README.md">English</a> ·
@@ -12,7 +12,7 @@
   <a href="README.de.md">Deutsch</a>
 </p>
 
-AI との会話を、読み返しやすい文書に。GptExporter は、会話をブラウザー内で書き出せる Chrome／Edge 向けのオープンソース拡張機能です。
+AI との会話を、読み返しやすい文書に。AI Conversation Exporter は、会話をブラウザー内で書き出せる Chrome／Edge 向けのオープンソース拡張機能です。
 
 ## プレビュー
 
@@ -32,16 +32,16 @@ AI との会話を、読み返しやすい文書に。GptExporter は、会話�
 
 - **PDF のレイアウトを調整。** ページ割りを確認してからダウンロードできます。ダウンロードされる PDF はプレビューと同じで、本文を検索できます。
 - **数式と図表を保存。** 対応する LaTeX、Mermaid、SVG、画像を保存できます。対応するインタラクティブな図表は静止画になります。
-- **書き出し形式と対応サービス。** PDF、Markdown、HTML、TXT、JSON、CSV。ChatGPT、Claude、Qwen、DeepSeek、Kimi、Gemini、Doubao（豆包）、Grok に対応しています。
+- **書き出し形式と対応サービス。** PDF、Markdown、HTML、TXT、JSON、CSV。Claude、Gemini、Grok、ChatGPT、Qwen、DeepSeek、Kimi、Doubao（豆包） に対応しています。
 
 ## ソースコードからのインストール
 
-Chromium 114 以降の Chrome／Edge が必要です。Node.js、ビルド、GptExporter アカウント、API キーは不要です。
+Chromium 114 以降の Chrome／Edge が必要です。Node.js、ビルド、AI Conversation Exporter アカウント、API キーは不要です。
 
 1. リポジトリをクローンします。
 
    ```sh
-   git clone https://github.com/loeness/GptExporter.git
+   git clone https://github.com/loeness/ai-conversation-exporter.git
    ```
 
 2. `chrome://extensions` または `edge://extensions` を開き、デベロッパー モードをオンにします。「パッケージ化されていない拡張機能を読み込む」を選び、`extension/` を指定します。

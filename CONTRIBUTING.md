@@ -1,8 +1,8 @@
-# Contributing to GptExporter
+# Contributing to AI Conversation Exporter
 
 ## Local development
 
-GptExporter ships as an unpacked extension. Install development tools only if you want to validate or modify the code.
+AI Conversation Exporter ships as an unpacked extension. Install development tools only if you want to validate or modify the code.
 
 1. Use Node.js 22 or later and run `npm ci` at the repository root.
 2. In Chrome or Edge, enable developer mode, choose **Load unpacked**, and select `extension/`.
@@ -39,13 +39,14 @@ After Chromium is installed, `npm run verify` runs those checks together. On Lin
 ```sh
 python -m pip install pypdf pypdfium2 pillow
 npm run test:visual-stress
+npm run test:multi-platform-visuals
 ```
 
 Browser tests run the unpacked extension against synthetic conversations in an isolated browser profile. Add a fixture for a new parser or renderer; do not commit chat histories, account data, or generated files from `test-results/`.
 
 - After editing translations, run `npm run build:locales` and commit the regenerated bundle with the catalogs.
 - For a deliberate vendor change, run `npm run build:vendor`; review the bundled files, licenses, and provenance together.
-- Keep browser permissions, accepted message senders, and the `extension/` installation path unchanged unless the change explicitly requires otherwise.
+- Keep existing storage keys, browser permissions, accepted message senders, and the `extension/` installation path unchanged unless the change explicitly requires otherwise.
 
 ## Report or submit a change
 

@@ -1,8 +1,8 @@
 {
-  "name": "gpt-exporter",
-  "version": "1.6.2",
+  "name": "ai-conversation-exporter",
+  "version": "1.7.0",
   "private": true,
-  "description": "An independent local-first ChatGPT conversation exporter for Chromium",
+  "description": "An independent local-first exporter for AI conversations in Chromium",
   "scripts": {
     "check": "node scripts/check.cjs && node scripts/build-locales.cjs --check && node scripts/check-docs.cjs",
     "test": "node --test tests/unit/*.test.cjs",
@@ -21,7 +21,8 @@
     "build:locales": "node scripts/build-locales.cjs",
     "test:i18n": "node tests/browser/i18n-browser.cjs",
     "test:integration": "npm run test:browser && npm run test:i18n",
-    "verify": "npm run check && npm test && npm run test:integration"
+    "verify": "npm run check && npm test && npm run test:integration",
+    "test:multi-platform-visuals": "node tests/browser/multi-platform-visual-stress.cjs"
   },
   "engines": {
     "node": ">=22"

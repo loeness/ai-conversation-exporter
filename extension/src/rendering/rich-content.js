@@ -111,10 +111,10 @@
       validateLink: (value) => Boolean(safeImageReference(value) || isAllowedMarkdownLink(value))
     });
     const defaultFenceRenderer = md.renderer.rules.fence;
-    md.renderer.rules.image = (tokens, index) => {
+    md.renderer.rules.image = (tokens, index, options, env, renderer) => {
       const token = tokens[index];
       const reference = safeImageReference(token.attrGet('src'));
-      const alt = token.content || '';
+      const alt = token.children ? renderer.renderInlineAsText(token.children, options, env) : token.content || '';
       const position = idCounter++;
       const attributes = [`class="ge-image-placeholder"`, `data-ge-image-placeholder="true"`,
         `data-ge-image-index="${position}"`, `data-ge-alt="${escapeHtml(alt)}"`];

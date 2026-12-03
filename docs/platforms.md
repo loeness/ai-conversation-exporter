@@ -4,18 +4,20 @@
 
 | 平台 | 网页入口 | 当前读取方式 |
 | --- | --- | --- |
-| ChatGPT | [chatgpt.com](https://chatgpt.com/)；兼容 chat.openai.com | 原有会话 API、分支、共享/临时记录及 DOM 回退 |
 | Claude | [claude.ai](https://claude.ai/) | 当前页面挂载的提问和回答 |
+| Gemini | [gemini.google.com](https://gemini.google.com/) | 当前页面已加载提问与模型回答 |
+| Grok | [grok.com](https://grok.com/) | 当前页面已加载消息；不在 x.com 全站注入 |
+| ChatGPT | [chatgpt.com](https://chatgpt.com/)；兼容 chat.openai.com | 原有会话 API、分支、共享/临时记录及 DOM 回退 |
 | Qwen | [chat.qwen.ai](https://chat.qwen.ai/) | 当前页面已加载消息 |
 | DeepSeek | [chat.deepseek.com](https://chat.deepseek.com/) | 当前页面已加载消息 |
 | Kimi | [www.kimi.ai/en](https://www.kimi.ai/en)、[www.kimi.com](https://www.kimi.com/)；兼容 kimi.ai、kimi.com、kimi.moonshot.cn | 当前页面已加载消息 |
-| Gemini | [gemini.google.com](https://gemini.google.com/) | 当前页面已加载提问与模型回答 |
 | 豆包 | [www.doubao.com](https://www.doubao.com/)；兼容 doubao.com | 当前页面已加载消息 |
-| Grok | [grok.com](https://grok.com/) | 当前页面已加载消息；不在 x.com 全站注入 |
 
 打开具体对话，等待回答结束。如果需要较早的消息，先在原页面加载它们，再打开导出预览检查实际取得的范围。虚拟列表可能在滚动时移除较早的消息，例如 Claude；仅滚动到顶部并不能保证整段历史同时挂载。预览中的消息列表才是本次实际导出范围。新增平台始终显示“部分数据”，不会将 DOM 结果标为完整历史。
 
-文字、段落、列表、表格、代码与可提取的 TeX/Mermaid 源码沿用现有渲染器。没有源码的公式图片、画布或交互式组件无法保证精确重建。新增平台的原始图片、文件附件、共享页及完整历史/分支 API 尚未实现；只保留可取得的链接或替代文字，不自动读取媒体服务器。
+文字、段落、列表、表格、代码与可提取的 TeX/Mermaid 源码沿用现有渲染器。没有源码的公式图片、画布或交互式组件无法保证精确重建。已载入且浏览器允许读取像素的图片可本机嵌入；跨来源不可读图片、嵌入工具和画布可尝试手动区域截图。不自动请求非 ChatGPT 的媒体服务器，也不读取其他平台的私有附件 API、完整账号历史或隐藏分支。
+
+Claude、Gemini、Grok 的九轮测试范围及限制见[图形验证记录](platform-visual-testing.md)。
 
 ## 识别依据与兼容性
 

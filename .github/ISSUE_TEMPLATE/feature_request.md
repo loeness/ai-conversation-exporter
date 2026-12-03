@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Propose an improvement to GptExporter
+about: Propose an improvement to AI Conversation Exporter
 ---
 
 **What are you trying to do?**

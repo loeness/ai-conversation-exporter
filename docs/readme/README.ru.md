@@ -1,4 +1,4 @@
-# GptExporter
+# AI Conversation Exporter
 
 <p align="center">
   <a href="../../README.md">English</a> ·
@@ -12,7 +12,7 @@
   <a href="README.de.md">Deutsch</a>
 </p>
 
-Сохраняйте диалоги с ИИ в удобном для чтения виде. GptExporter — расширение с открытым исходным кодом для Chrome и Edge, которое выполняет экспорт прямо в браузере.
+Сохраняйте диалоги с ИИ в удобном для чтения виде. AI Conversation Exporter — расширение с открытым исходным кодом для Chrome и Edge, которое выполняет экспорт прямо в браузере.
 
 ## Как это выглядит
 
@@ -32,16 +32,16 @@
 
 - **Настройка PDF.** Выберите сообщения и проверьте вёрстку до скачивания. Скачанный PDF соответствует предпросмотру, а его текст доступен для поиска.
 - **Формулы и графика.** Сохраняются поддерживаемые формулы LaTeX, схемы Mermaid, SVG и изображения. Интерактивная графика сохраняется в виде статичного кадра, если её формат поддерживается.
-- **Форматы и сервисы.** PDF, Markdown, HTML, TXT, JSON и CSV. Поддерживаются ChatGPT, Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao (豆包) и Grok.
+- **Форматы и сервисы.** PDF, Markdown, HTML, TXT, JSON и CSV. Поддерживаются Claude, Gemini, Grok, ChatGPT, Qwen, DeepSeek, Kimi и Doubao (豆包).
 
 ## Установка из исходного кода
 
-Нужен Chrome или Edge на базе Chromium 114 или новее. Node.js, сборка, аккаунт GptExporter и ключ API для использования не требуются.
+Нужен Chrome или Edge на базе Chromium 114 или новее. Node.js, сборка, аккаунт AI Conversation Exporter и ключ API для использования не требуются.
 
 1. Клонируйте репозиторий.
 
    ```sh
-   git clone https://github.com/loeness/GptExporter.git
+   git clone https://github.com/loeness/ai-conversation-exporter.git
    ```
 
 2. Откройте `chrome://extensions` или `edge://extensions`, включите режим разработчика, нажмите «Загрузить распакованное расширение» и укажите папку `extension/`.

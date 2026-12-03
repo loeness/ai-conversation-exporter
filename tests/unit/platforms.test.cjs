@@ -4,6 +4,7 @@ const { JSDOM } = require("jsdom");
 
 require("../../extension/src/conversation/conversation.js");
 require("../../extension/src/conversation/platforms.js");
+require("../../extension/src/rendering/diagram-svg.js");
 
 const platforms = globalThis.GptExporter;
 
@@ -337,4 +338,36 @@ test("does not fetch remote assets, touch storage, or adapt ChatGPT pages", () =
     if (originalChrome === undefined) delete global.chrome;
     else global.chrome = originalChrome;
   }
+});
+
+test("portable visual extraction accepts labeled SVG and bare Mermaid metadata but not icons or active SVG", () => {
+  const fixture = fixtures.find(item => item.id === "gemini");
+  const html = fixture.html.replace(
+    "<p>Answer from Gemini</p>",
+    '<p>Answer from Gemini</p><pre data-language="Mermaid"><code>flowchart LR\nA --> B</code></pre>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="90" aria-label="Provider chart"><text x="5" y="20">SAFE-DIAGRAM</text></svg>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" aria-label="Icon"><text x="0" y="12">TOOLBAR-ICON</text></svg>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="90" aria-label="Untrusted" onload="alert(1)"><text x="0" y="12">UNSAFE-DIAGRAM</text></svg>'
+  );
+  const answer = collect(fixture, html).messages[1];
+  assert.match(answer.markdown, /mermaid\nflowchart LR/);
+  assert.match(answer.markdown, /```svg[\s\S]*SAFE-DIAGRAM/);
+  assert.doesNotMatch(answer.markdown, /TOOLBAR-ICON|UNSAFE-DIAGRAM|onload/);
+  assert.doesNotMatch(answer.html, /<svg\b|onload/);
+});
+
+test("only locally registered images become internal asset references", () => {
+  const fixture = fixtures.find(item => item.id === "grok");
+  const html = fixture.html.replace(
+    "<p>Answer from Grok</p>",
+    '<p>Answer from Grok</p><img src="/loaded.png" alt="Load chart"><img src="gpt-exporter-asset:untrusted" alt="Untrusted link">'
+  );
+  const dom = new JSDOM(html, {url:fixture.url});
+  const id = "visual-capture-12345678-1234-4321-9876-123456789abc";
+  const model = platforms.collectPlatformConversation({
+    document:dom.window.document, url:fixture.url,
+    captureImage:(image) => image.getAttribute("alt")==="Load chart" ? id : ""
+  });
+  assert.ok(model.messages[1].markdown.includes("gpt-exporter-asset:" + id));
+  assert.doesNotMatch(model.messages[1].markdown, /gpt-exporter-asset:untrusted/);
 });

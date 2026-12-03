@@ -1,4 +1,4 @@
-# GptExporter
+# AI Conversation Exporter
 
 <p align="center">
   <a href="../../README.md">English</a> ·
@@ -12,7 +12,7 @@
   <strong>Deutsch</strong>
 </p>
 
-Exportiere KI-Unterhaltungen als ansprechend gesetzte PDFs oder zur Weiterverarbeitung. GptExporter ist eine Open-Source-Erweiterung für Chrome und Edge, die direkt im Browser arbeitet.
+Exportiere KI-Unterhaltungen als ansprechend gesetzte PDFs oder zur Weiterverarbeitung. AI Conversation Exporter ist eine Open-Source-Erweiterung für Chrome und Edge, die direkt im Browser arbeitet.
 
 ## Vorschau
 
@@ -32,16 +32,16 @@ Die Erweiterung ist standardmäßig auf Englisch eingestellt. Die Sprache lässt
 
 - **Flexibles PDF-Layout.** Wähle Nachrichten und passe die Seitengestaltung an. Die heruntergeladene PDF-Datei entspricht der Seitenvorschau, und ihr Text bleibt durchsuchbar.
 - **Formeln und Grafiken.** LaTeX-Formeln, Mermaid-Diagramme, unterstützte SVGs und Bilder bleiben erhalten. Unterstützte interaktive Grafiken werden als Standbilder exportiert.
-- **Dateiformate.** Exportiere aus ChatGPT, Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao und Grok als PDF, Markdown, HTML, TXT, JSON oder CSV.
+- **Dateiformate.** Exportiere aus Claude, Gemini, Grok, ChatGPT, Qwen, DeepSeek, Kimi und Doubao als PDF, Markdown, HTML, TXT, JSON oder CSV.
 
 ## Installation aus dem Quellcode
 
-Voraussetzung ist Chrome oder Edge auf Basis von Chromium 114 oder neuer. Node.js, ein Build-Schritt, ein GptExporter-Konto und ein API-Schlüssel sind nicht erforderlich.
+Voraussetzung ist Chrome oder Edge auf Basis von Chromium 114 oder neuer. Node.js, ein Build-Schritt, ein AI Conversation Exporter-Konto und ein API-Schlüssel sind nicht erforderlich.
 
 1. Klone das Repository.
 
    ```sh
-   git clone https://github.com/loeness/GptExporter.git
+   git clone https://github.com/loeness/ai-conversation-exporter.git
    ```
 
 2. Öffne `chrome://extensions` oder `edge://extensions`, aktiviere den Entwicklermodus und lade den Ordner `extension/` als entpackte Erweiterung.

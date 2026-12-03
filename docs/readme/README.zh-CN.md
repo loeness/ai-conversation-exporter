@@ -1,4 +1,4 @@
-# AI 对话导出器 · GptExporter
+# AI 对话导出器
 
 <p align="center">
   <a href="../../README.md">English</a> ·
@@ -14,7 +14,7 @@
 
 将 AI 网页对话整理成可保存的文档。适用于 Chrome 和 Edge 的 Manifest V3 扩展。导出、图表渲染和截图裁剪都在本机完成，渲染库与字体随源码附带。
 
-支持 ChatGPT、Claude、Qwen、DeepSeek、Kimi、Gemini、豆包和 Grok。导出格式包括 PDF、Markdown、TXT、HTML、JSON 和 CSV。
+支持 Claude、Gemini、Grok、ChatGPT、Qwen、DeepSeek、Kimi 和豆包。导出格式包括 PDF、Markdown、TXT、HTML、JSON 和 CSV。
 
 ## 近期更新
 
@@ -45,7 +45,7 @@
 
 ## 安装源码
 
-1. 用 Git 获取本仓库：`git clone https://github.com/loeness/GptExporter.git`。
+1. 用 Git 获取本仓库：`git clone https://github.com/loeness/ai-conversation-exporter.git`。
 2. 打开 Chrome 的 `chrome://extensions`（Edge 使用 `edge://extensions`），开启“开发者模式”。
 3. 选择“加载已解压的扩展程序”，选中仓库里的 **`extension` 文件夹**。
 4. 刷新受支持的对话页，点击 **Select** 打开阅读器。扩展默认是英语；在浏览器工具栏点击扩展图标，展开设置，在 **Language** 选择 **简体中文**，就会看到下文对应的中文按钮。
@@ -130,6 +130,7 @@ CSV 按 RFC 4180 引号与换行规则生成；可能被电子表格识别为公
 
 | 版本 | 更新亮点 |
 | --- | --- |
+| **1.7.0** | 统一名称为 AI Conversation Exporter。改善 Claude、Gemini、Grok 三站的 SVG、Mermaid 和浏览器可读取的已加载图片；详见[图形验证矩阵](../platform-visual-testing.md)。 |
 | **1.6.2** | 整理扩展源码和测试目录，新增贡献指南及 Chromium 自动检查；浏览器安装路径不变。 |
 | **1.6.1** | 扩展设置与 README 新增繁體中文，默认语言仍为英语。 |
 | **1.6.0** | 扩展界面默认英语，可在设置中切换 README 对应的八种语言；语言偏好在本机保存，不改变对话原文。 |

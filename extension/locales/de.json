@@ -480,5 +480,6 @@
   "生成 PDF 文件": "PDF-Datei erstellen",
   "正在{0}{1}…": "In Arbeit: {0}{1}…",
   "附件读取失败。": "Anhang konnte nicht geladen werden.",
-  "已有快捷导出正在处理，请稍后重试。": "Ein Schnellexport läuft bereits. Versuchen Sie es gleich erneut."
+  "已有快捷导出正在处理，请稍后重试。": "Ein Schnellexport läuft bereits. Versuchen Sie es gleich erneut.",
+  "仅嵌入浏览器允许读取的已加载图片；其他媒体保留链接或替代文字。": "Bereits geladene Bilder werden eingebettet, wenn der Browser sie lesen kann. Andere Medien bleiben als Link oder Alternativtext erhalten."
 }

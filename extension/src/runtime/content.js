@@ -6,6 +6,7 @@
   const SETTINGS_KEY = 'gptExporter.exportSettings';
   const api = globalThis.GptExporter;
   let busy = false, closeTimer = 0;
+  let imageSnapshots = [];
 
   function captureBranch(conversation, anchor) {
     const branches = conversation.branches || [];
@@ -64,16 +65,65 @@
     }
   }
 
+  function captureLoadedImages(url) {
+    const page = api.capturePageKey(url);
+    const manual = api.visualCapture?.getFrames() || [];
+    const maxCount = 24 - manual.length;
+    const maxBytes = Math.min(8 * 1024 * 1024, 24 * 1024 * 1024 - manual.reduce((total, frame) => total + frame.size, 0));
+    const frames = new Map(), assets = [];
+    let bytes = 0, attempts = 0;
+    function captureImage(img, messageId) {
+      const {naturalWidth: width, naturalHeight: height} = img;
+      if (frames.size >= maxCount || bytes >= maxBytes || attempts >= 64 ||
+          !img.complete || !width || !height || width * height > 64000000) return '';
+      attempts++;
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1200 / width, 1200 / height);
+      canvas.width = Math.max(1, Math.floor(width * scale));
+      canvas.height = Math.max(1, Math.floor(height * scale));
+      let dataUrl;
+      try {
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        // Tainted cross-origin images fail here. Do not re-fetch or bypass that boundary.
+        dataUrl = canvas.toDataURL('image/png');
+      } catch (_) { return ''; }
+      finally { canvas.width = canvas.height = 1; }
+      if (!dataUrl.startsWith('data:image/png;base64,')) return '';
+      const size = (dataUrl.length - 22) * 3 / 4 - (dataUrl.match(/=+$/)?.[0].length || 0);
+      if (!Number.isSafeInteger(size) || size <= 0 || bytes + size > maxBytes) return '';
+      const id = 'visual-capture-' + globalThis.crypto.randomUUID();
+      const name = (img.getAttribute('alt') || '').trim().slice(0, 200) || t("图片");
+      const asset = {id, messageId, size, name: name + '.png', kind:'image', mimeType:'image/png', visualCapture:true};
+      frames.set(id, {...asset, dataUrl});
+      assets.push(asset);
+      bytes += size;
+      return id;
+    }
+    function finalize(conversation) {
+      const messages = new Map(conversation.messages.map(message => [message.id, message]));
+      conversation.assets = assets.filter(asset => messages.has(asset.messageId));
+      for (const asset of conversation.assets) {
+        const message = messages.get(asset.messageId);
+        (message.assetIds ||= []).push(asset.id);
+      }
+      imageSnapshots = [{page, frames}, ...imageSnapshots.filter(snapshot => snapshot.page === page)].slice(0, 2);
+    }
+    return {captureImage, finalize};
+  }
+
   async function collect() {
     await api.i18n?.ready;
     const url = location.href;
     const platform = api.getPlatform(url);
     if (!platform) throw new Error(t("当前网站暂不支持对话导出。"));
-    const conversation = platform.id === 'chatgpt' ? await api.collectConversation({document, url}) : api.collectPlatformConversation({document, url});
+    const snapshots = platform.id === 'chatgpt' ? null : captureLoadedImages(url);
+    const conversation = snapshots ? api.collectPlatformConversation({document, url, captureImage:snapshots.captureImage}) :
+      await api.collectConversation({document, url});
     const currentUrl = location.href;
     if (api.capturePageKey(url) !== api.capturePageKey(currentUrl)) throw new Error(t("对话已切换，请在当前对话重新导出。"));
     if (conversation) {
       conversation.url = currentUrl;
+      snapshots?.finalize(conversation);
       appendVisualCaptures(conversation);
     }
     if (!conversation?.messages.length) throw new Error(t("未识别到 {0} 对话消息，请打开具体对话并等待加载；页面结构变化时可能需要更新适配。", platform.label));
@@ -91,7 +141,11 @@
     }
     if (message?.type === 'GPT_EXPORTER_GET_VISUAL_CAPTURE') {
       if (sender.tab || sender.url !== chrome.runtime.getURL('src/runtime/background.js')) return false;
-      const asset = api.visualCapture?.getFrame(message.assetId, message.url);
+      const page = api.capturePageKey(location.href);
+      imageSnapshots = imageSnapshots.filter(snapshot => snapshot.page === page);
+      const localImage = api.capturePageKey(message.url) === page
+        ? imageSnapshots.map(snapshot => snapshot.frames.get(message.assetId)).find(Boolean) : undefined;
+      const asset = localImage || api.visualCapture?.getFrame(message.assetId, message.url);
       respond(asset ? {ok:true,asset} : {ok:false,error:t("采集画面已清除，或原对话页面已关闭、刷新或切换。")});
       return false;
     }

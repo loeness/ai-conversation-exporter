@@ -1,4 +1,4 @@
-# GptExporter
+# AI Conversation Exporter
 
 <p align="center">
   <a href="../../README.md">English</a> ·
@@ -12,7 +12,7 @@
   <a href="README.de.md">Deutsch</a>
 </p>
 
-AI 대화를 보기 좋고 다시 읽기 쉬운 문서로 바꿉니다. GptExporter는 내보내기를 브라우저 안에서 처리하는 Chrome·Edge용 오픈 소스 확장 프로그램입니다.
+AI 대화를 보기 좋고 다시 읽기 쉬운 문서로 바꿉니다. AI Conversation Exporter는 내보내기를 브라우저 안에서 처리하는 Chrome·Edge용 오픈 소스 확장 프로그램입니다.
 
 ## 미리보기
 
@@ -32,16 +32,16 @@ AI 대화를 보기 좋고 다시 읽기 쉬운 문서로 바꿉니다. GptExpor
 
 - **PDF 레이아웃 조정.** 내보낼 메시지를 선택하고 페이지 구성을 조정합니다. 다운로드한 파일은 미리보기와 같으며 본문을 검색할 수 있습니다.
 - **수식과 그림.** 지원되는 LaTeX, Mermaid, SVG 및 이미지를 저장합니다. 지원되는 대화형 차트는 정지 이미지로 내보냅니다.
-- **지원 형식과 서비스.** PDF, Markdown, HTML, TXT, JSON, CSV로 내보낼 수 있습니다. ChatGPT, Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao(豆包), Grok을 지원합니다.
+- **지원 형식과 서비스.** PDF, Markdown, HTML, TXT, JSON, CSV로 내보낼 수 있습니다. Claude, Gemini, Grok, ChatGPT, Qwen, DeepSeek, Kimi, Doubao(豆包)을 지원합니다.
 
 ## 소스 코드에서 설치
 
-Chromium 114 이상 기반의 Chrome 또는 Edge가 필요합니다. Node.js나 빌드 과정, GptExporter 계정 또는 API 키는 필요 없습니다.
+Chromium 114 이상 기반의 Chrome 또는 Edge가 필요합니다. Node.js나 빌드 과정, AI Conversation Exporter 계정 또는 API 키는 필요 없습니다.
 
 1. 저장소를 복제합니다.
 
    ```sh
-   git clone https://github.com/loeness/GptExporter.git
+   git clone https://github.com/loeness/ai-conversation-exporter.git
    ```
 
 2. `chrome://extensions` 또는 `edge://extensions`에서 개발자 모드를 켭니다. 압축해제된 확장 프로그램을 로드하는 버튼을 눌러 `extension/` 폴더를 선택합니다.

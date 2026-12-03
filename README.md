@@ -2,7 +2,7 @@
   <img src="extension/icons/icon128.png" alt="" width="76">
 </p>
 
-<h1 align="center">GptExporter</h1>
+<h1 align="center">AI Conversation Exporter</h1>
 
 <p align="center"><strong>Turn AI conversations into polished PDFs, without leaving your browser.</strong></p>
 
@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/loeness/GptExporter/actions/workflows/check.yml"><img src="https://github.com/loeness/GptExporter/actions/workflows/check.yml/badge.svg" alt="Source checks"></a>
-  <a href="LICENSE">MIT license</a> · <a href="#version-history">v1.6.2</a> · Chrome &amp; Edge
+  <a href="https://github.com/loeness/ai-conversation-exporter/actions/workflows/check.yml"><img src="https://github.com/loeness/ai-conversation-exporter/actions/workflows/check.yml/badge.svg" alt="Source checks"></a>
+  <a href="LICENSE">MIT license</a> · <a href="#version-history">v1.7.0</a> · Chrome &amp; Edge
 </p>
 
 <p align="center">
@@ -31,12 +31,12 @@
   <a href="#development">Development</a>
 </p>
 
-GptExporter is a local-first browser extension. Choose the messages you want, adjust the layout, and preview the exact pages before downloading. Supported diagrams, charts, images, and math travel with the conversation.
+AI Conversation Exporter is a local-first browser extension. Choose the messages you want, adjust the layout, and preview the exact pages before downloading. Supported diagrams, charts, images, and math travel with the conversation.
 
 ## See it in action
 
 <p align="center">
-  <a href="docs/screenshots/reader-rendered-visuals-en.png"><img src="docs/screenshots/reader-rendered-visuals-en.png" alt="English GptExporter reader showing message selection, a typeset equation, a Mermaid request flowchart, standalone SVG cards, and a native bar chart" width="1200"></a>
+  <a href="docs/screenshots/reader-rendered-visuals-en.png"><img src="docs/screenshots/reader-rendered-visuals-en.png" alt="English AI Conversation Exporter reader showing message selection, a typeset equation, a Mermaid request flowchart, standalone SVG cards, and a native bar chart" width="1200"></a>
 </p>
 
 **1. Build the export in the reader.** Pick messages or a ChatGPT branch and check the rendered equation, Mermaid flowchart, SVG cards, and native bar chart alongside the text.
@@ -68,12 +68,12 @@ The reader lets you pick individual messages and available ChatGPT branches. Set
 
 ## Quick start
 
-**Requirements:** Chrome or Edge, based on Chromium 114 or later. No Node.js, build step, GptExporter account, or API key is required to use the extension. It is distributed as source.
+**Requirements:** Chrome or Edge, based on Chromium 114 or later. No Node.js, build step, AI Conversation Exporter account, or API key is required to use the extension. It is distributed as source.
 
 1. Clone the repository:
 
    ```sh
-   git clone https://github.com/loeness/GptExporter.git
+   git clone https://github.com/loeness/ai-conversation-exporter.git
    ```
 
 2. Open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, and choose **Load unpacked**. Select the repository’s **`extension/`** folder.
@@ -87,21 +87,23 @@ To update an unpacked installation, run `git pull --ff-only` in the checkout. Re
 
 | Platform | What the extension can read |
 | --- | --- |
+| **Claude, Gemini, Grok** | Reads recognized messages already loaded in the conversation. Supported diagrams and math render locally; loaded images are embedded when the browser allows pixel access. Earlier messages may need to be loaded manually. |
 | **ChatGPT** | Structured history returned for the open conversation, including available branches. If it falls back to the webpage, the reader labels the result as partial. Shared and temporary conversations depend on what the page makes available. |
-| **Claude, Qwen, DeepSeek, Kimi, Gemini, Doubao, Grok** | Messages already loaded and recognized on the open page. Earlier messages may need to be loaded manually. Original media availability varies by platform. |
+| **Qwen, DeepSeek, Kimi, Doubao** | Reads recognized messages currently loaded on the page. Media availability varies by provider. |
 
-See the [platform matrix](docs/platforms.md) for supported domains and details. GptExporter is not an account-wide backup. It cannot recover deleted or inaccessible messages, expired attachments, or every interactive widget.
+See the [platform matrix](docs/platforms.md) for supported domains and details. AI Conversation Exporter is not an account-wide backup. It cannot recover deleted or inaccessible messages, expired attachments, or every interactive widget.
 
-Diagram and media availability depends on what the original platform exposes. See [What it does](#what-it-does) for the renderable types and the manual capture fallback.
+The [Claude, Gemini, and Grok validation matrix](docs/platform-visual-testing.md) records what passed in local Chromium with synthetic conversations. It does not imply access to complete account history, alternate branches, or signed-in site features that were not tested. Diagram and media availability depends on what the original platform exposes. See [What it does](#what-it-does) for the renderable types and the manual capture fallback.
 
 ## Privacy
 
-Rendering, file generation, and manual cropping run in the browser. There is no GptExporter conversion server, telemetry, or payment system. The extension uses the open ChatGPT session to request available conversation data and media from their source. Preview data is held in browser-session storage; local storage holds preferences. For the permissions and data flow, see [architecture](docs/architecture.md) and the [Chinese reference](docs/readme/README.zh-CN.md).
+Rendering, file generation, and manual cropping run in the browser. There is no AI Conversation Exporter conversion server, telemetry, or payment system. The extension uses the open ChatGPT session to request available conversation data and media from their source. Preview data is held in browser-session storage; local storage holds preferences. For the permissions and data flow, see [architecture](docs/architecture.md) and the [Chinese reference](docs/readme/README.zh-CN.md).
 
 ## Version history
 
 | Version | Highlights |
 | --- | --- |
+| **1.7.0** | Renamed to AI Conversation Exporter. Strengthened the Claude, Gemini, and Grok export paths: labeled inline SVG, Mermaid language metadata, and origin-clean images already loaded on the page. |
 | **1.6.2** | Reorganized extension modules and test suites without changing the installation path. Added contributor documentation and automated Chromium checks. |
 | **1.6.1** | Added Traditional Chinese (繁體中文) to the extension and README. English remains the default. |
 
@@ -129,9 +131,10 @@ For the full visual stress suite, install the optional PDF test dependencies:
 ```sh
 python -m pip install pypdf pypdfium2 pillow
 npm run test:visual-stress
+npm run test:multi-platform-visuals
 node scripts/capture-readme.cjs
 ```
 
-The stress suite checks the reader and both PDF paths at 8, 80, and 198 messages. For more targeted suites, see [package.json](package.json). The source-check workflow runs validation and unit tests; browser and PDF suites can be run locally. When changing rendering dependencies, use `npm run build:vendor` to regenerate local bundles and notices. Dependencies and font sources are recorded in [vendor provenance](extension/vendor/provenance.json).
+The stress suite checks the reader and both PDF paths at 8, 80, and 198 messages. For more targeted suites, see [package.json](package.json). The source-check workflow runs validation, unit tests, and Chromium integration tests. The full PDF and provider stress suites can also be run locally. When changing rendering dependencies, use `npm run build:vendor` to regenerate local bundles and notices. Dependencies and font sources are recorded in [vendor provenance](extension/vendor/provenance.json).
 
-GptExporter is independent and is not affiliated with the AI services it supports. Released under the [MIT license](LICENSE).
+AI Conversation Exporter is independent and is not affiliated with the AI services it supports. Released under the [MIT license](LICENSE).
