@@ -95,6 +95,18 @@ See the [platform matrix](docs/platforms.md) for supported domains and details. 
 
 The [Claude, Gemini, and Grok validation matrix](docs/platform-visual-testing.md) records what passed in local Chromium with synthetic conversations. It does not imply access to complete account history, alternate branches, or signed-in site features that were not tested. Diagram and media availability depends on what the original platform exposes. See [What it does](#what-it-does) for the renderable types and the manual capture fallback.
 
+### Export a shared conversation
+
+Open the shared link, wait for the replies to appear, then click **Select**. Check the first and last messages in the reader before downloading a PDF. If you see a sign-in or verification screen, complete it in the original tab first.
+
+| Shared page | Chromium verification |
+| --- | --- |
+| ChatGPT standard shares and Codex short links | Both opened in the reader. The Codex sample exported five exchanges with all ten code blocks preserved in the preview. |
+| Gemini, Kimi, Qwen, DeepSeek and Doubao | Public samples opened in the reader and downloaded as PDFs. Only messages loaded on the page are available. |
+| Claude and Grok | Site verification blocked the live checks. Synthetic share URLs passed with ordinary chat markup. Their public layouts remain unverified. |
+
+See the [shared-page test notes](docs/platforms.md#分享链接验证) for sample counts and limitations.
+
 ## Privacy
 
 Rendering, file generation, and manual cropping run in the browser. There is no AI Conversation Exporter conversion server, telemetry, or payment system. The extension uses the open ChatGPT session to request available conversation data and media from their source. Preview data is held in browser-session storage; local storage holds preferences. For the permissions and data flow, see [architecture](docs/architecture.md) and the [Chinese reference](docs/readme/README.zh-CN.md).
@@ -103,6 +115,7 @@ Rendering, file generation, and manual cropping run in the browser. There is no 
 
 | Version | Highlights |
 | --- | --- |
+| **Unreleased** | Fixed missing conversations on ChatGPT Codex short links. Added shared-page layouts for Gemini, Kimi, Qwen, DeepSeek and Doubao. [Verification details](#export-a-shared-conversation) |
 | **1.7.0** | Renamed to AI Conversation Exporter. Strengthened the Claude, Gemini, and Grok export paths: labeled inline SVG, Mermaid language metadata, and origin-clean images already loaded on the page. |
 | **1.6.2** | Reorganized extension modules and test suites without changing the installation path. Added contributor documentation and automated Chromium checks. |
 | **1.6.1** | Added Traditional Chinese (繁體中文) to the extension and README. English remains the default. |

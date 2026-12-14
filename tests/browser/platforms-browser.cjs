@@ -86,6 +86,26 @@ function providerMarkup(provider){
     <aside>SIDEBAR_MUST_NOT_EXPORT</aside><main>${transcript}</main></body></html>`;
 }
 
+// Synthetic reproductions of public layouts. Claude and Grok exercise only
+// share routing with the existing chat markup, not a verified public layout.
+function shareMarkup(provider){
+  const {id}=provider;
+  const [question,answer]=messageBodies(id);
+  const layouts={
+    qwen:`<div class="share-layout-messages"><div class="qwen-chat-message-user">${question}</div><div class="qwen-chat-message-assistant">${answer}</div></div>`,
+    deepseek:`<div class="ds-virtual-list-visible-items"><div class="_9663006"><div class="ds-message"><div class="fbb737a4">${question}</div></div></div>
+      <div class="ds-message"><div class="ds-markdown">HIDDEN_INTERNAL</div><div class="ds-markdown ds-assistant-message-main-content">${answer}</div></div></div>`,
+    kimi:`<div class="share-content-list"><div class="segment-user"><div class="segment-content"><div class="toolcall-rollup">${question}</div></div></div>
+      <div class="segment-assistant"><div class="segment-content"><div class="toolcall-rollup"><div class="toolcall-rollup-segment">HIDDEN_INTERNAL</div><div class="toolcall-rollup__tail">${answer}</div></div></div></div></div>`,
+    gemini:`<share-viewer><section class="share-viewer_chat-container"><share-turn-viewer>
+      <user-query><div class="query-text"><h5 class="cdk-visually-hidden screen-reader-user-query-label">HIDDEN_INTERNAL</h5><p aria-hidden="true" class="query-text-line">${questionOne(id)}</p></div></user-query>
+      <response-container><structured-content-container class="message-content">${answer}</structured-content-container></response-container></share-turn-viewer></section></share-viewer>`,
+    doubao:`<div class="message-list-root-fixture"><div class="message-item" data-testid="send_message"><div data-testid="message_content">${question}</div></div>
+      <div class="message-item" data-testid="receive_message"><div data-testid="message_content">${answer}</div></div></div>`
+  };
+  return layouts[id] ? '<!doctype html><link rel="icon" href="data:,"><aside>SIDEBAR_MUST_NOT_EXPORT</aside>'+layouts[id] : providerMarkup(provider);
+}
+
 function spoofMarkup(){
   return '<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Unsupported spoof fixture</title></head><body><main>Not a supported AI conversation.</main></body></html>';
 }
@@ -229,7 +249,8 @@ async function quickExport(chat,worker,context,extensionId,platform,preset,expec
         return route.fulfill({contentType:'text/html;charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><title>Kimi</title></head><body><main><p>New chat</p><textarea placeholder="Ask anything"></textarea></main></body></html>'});
       }
       if(request.isNavigationRequest()&&provider){
-        return route.fulfill({contentType:'text/html;charset=utf-8',headers:{'cache-control':'no-store'},body:providerMarkup(provider)});
+        const shared=/^\/(share|s|thread)\//.test(url.pathname);
+        return route.fulfill({contentType:'text/html;charset=utf-8',headers:{'cache-control':'no-store'},body:shared?shareMarkup(provider):providerMarkup(provider)});
       }
       if(request.isNavigationRequest()&&['claude.ai.attacker.invalid','www.kimi.ai.attacker.invalid'].includes(url.hostname)){
         return route.fulfill({contentType:'text/html;charset=utf-8',body:spoofMarkup()});
@@ -284,6 +305,19 @@ async function quickExport(chat,worker,context,extensionId,platform,preset,expec
       await chat.close();
     }
 
+    const shares=new Set();
+    for(const {id,origin} of providers){
+      if(shares.has(id))continue;
+      const chat=await context.newPage();
+      const route=id==='qwen'?'s':id==='doubao'?'thread':'share';
+      await chat.goto(origin+'/'+route+'/fixture');
+      await chat.locator('#gpt-exporter-select').waitFor();
+      await quickExport(chat,worker,context,extensionId,id,'all',['claude','grok'].includes(id)?3:2,
+        new RegExp(questionOne(id)+'[\\s\\S]*'+answerLead(id)),/SIDEBAR_MUST_NOT_EXPORT|HIDDEN_INTERNAL/,null);
+      shares.add(id);
+      await chat.close();
+    }
+
     const kimiHome=await context.newPage();
     await kimiHome.goto('https://www.kimi.ai/en');
     await kimiHome.locator('#gpt-exporter-select').waitFor({state:'visible'});
@@ -309,6 +343,7 @@ async function quickExport(chat,worker,context,extensionId,platform,preset,expec
     assert.deepEqual(blockedRequests,[],'no API, media, or other remote network request leaves the synthetic provider pages');
     const report={
       status:'passed',
+      sharePdfFixtures:[...shares],
       chromium:context.browser()?.version()||'isolated Chromium',
       caseCounts:{providerOrigins:providers.length,readerDomCaptures:readerSummaries.length,branchDefaults:readerSummaries.length,
         quickPdfPresets:quickResults.length,quickPdfOrigins:new Set(quickResults.map(result=>result.platform)).size,

@@ -29,7 +29,7 @@
       id: "qwen",
       label: "Qwen",
       hosts: ["chat.qwen.ai"],
-      scopes: ["main", "[role='main']"],
+      scopes: [".share-layout-messages", "main", "[role='main']"],
       messages: [
         { selector: ".qwen-chat-message-user", role: "user" },
         { selector: ".qwen-chat-message-assistant", role: "assistant" },
@@ -40,7 +40,7 @@
       id: "deepseek",
       label: "DeepSeek",
       hosts: ["chat.deepseek.com"],
-      scopes: ["main", "[role='main']"],
+      scopes: ["main", "[role='main']", ".ds-virtual-list-visible-items:has(.ds-message)"],
       messages: [
         {
           selector: ".ds-message",
@@ -48,7 +48,7 @@
             (element.querySelector(".ds-assistant-message-main-content, .ds-markdown") ? "assistant" : ""),
           contentFor: (element) => element.closest("._9663006")
             ? element.querySelector("div.fbb737a4")
-            : element.querySelector(".ds-assistant-message-main-content, .ds-markdown")
+            : element.querySelector(".ds-assistant-message-main-content") || element.querySelector(".ds-markdown")
         }
       ]
     },
@@ -56,8 +56,10 @@
       id: "kimi",
       label: "Kimi",
       hosts: ["kimi.ai", "www.kimi.ai", "kimi.com", "www.kimi.com", "kimi.moonshot.cn"],
-      scopes: [".chat-content-list", "main", "[role='main']"],
+      scopes: [".share-content-list", ".chat-content-list", "main", "[role='main']"],
       messages: [
+        { selector: ".share-content-list .segment-user", role: "user", contentSelector: ".segment-content" },
+        { selector: ".share-content-list .segment-assistant", role: "assistant", contentSelector: ".segment-content" },
         { selector: ".chat-content-item-user", role: "user", contentSelector: ".segment-content" },
         { selector: ".chat-content-item-assistant", role: "assistant", contentSelector: ".segment-content" }
       ]
@@ -66,9 +68,10 @@
       id: "gemini",
       label: "Gemini",
       hosts: ["gemini.google.com"],
-      scopes: ["main", "[role='main']"],
+      scopes: ["share-viewer .share-viewer_chat-container", "main", "[role='main']"],
       messages: [
-        { selector: "user-query", role: "user", contentSelector: ".query-text" },
+        { selector: "share-turn-viewer response-container", role: "assistant", contentSelector: "structured-content-container.message-content" },
+        { selector: "user-query", role: "user", contentFor: geminiQuery },
         { selector: "model-response", role: "assistant", contentSelector: "structured-content-container.model-response-text" }
       ]
     },
@@ -76,8 +79,10 @@
       id: "doubao",
       label: "豆包",
       hosts: ["www.doubao.com", "doubao.com"],
-      scopes: ["main", "[role='main']"],
+      scopes: ["main", "[role='main']", "[class*='message-list-root-']"],
       messages: [
+        { selector: ".message-item[data-testid='send_message']", role: "user", contentSelector: "[data-testid='message_content']" },
+        { selector: ".message-item[data-testid='receive_message']", role: "assistant", contentSelector: "[data-testid='message_content']" },
         { selector: "[class*='bg-g-send-msg-bubble']", role: "user" },
         { selector: "[class*='bg-g-receive-msg-bubble']", role: "assistant" }
       ]
@@ -134,6 +139,7 @@
     ".sr-only", ".visually-hidden", ".cdk-visually-hidden"
   ].join(",");
   const CLONE_REMOVALS = [
+    ".toolcall-rollup-segment", "[data-testid='message_expand_all_button']", "[data-testid='message_loading']",
     "aside", "nav", "header", "footer", "form", "button", "input", "select", "textarea",
     "[role='navigation']", "[role='button']", "[hidden]", "[aria-hidden='true']", "[inert]",
     "[data-testid*='toolbar' i]", "[data-testid*='message-actions' i]",
@@ -185,6 +191,16 @@
       if (/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)(?:\s*!important)?\s*(?:;|$)/i.test(style)) return true;
     }
     return false;
+  }
+
+  function geminiQuery(element) {
+    const query = element.querySelector(".query-text");
+    // Gemini hides the displayed lines from screen readers when a duplicate
+    // accessibility label is present. Keep just those lines in the export.
+    if (!query?.querySelector(".screen-reader-user-query-label") || isHiddenOrChrome(query)) return query;
+    const copy = query.cloneNode(true);
+    copy.querySelectorAll(":scope > .query-text-line[aria-hidden=true]").forEach(line => line.removeAttribute("aria-hidden"));
+    return copy;
   }
 
   function findScope(doc, definition) {

@@ -130,6 +130,7 @@ CSV 按 RFC 4180 引号与换行规则生成；可能被电子表格识别为公
 
 | 版本 | 更新亮点 |
 | --- | --- |
+| **尚未发布** | 修复 ChatGPT 的 Codex 短链接无法识别对话的问题，保留代码块与换行。新增 Gemini、Kimi、Qwen、DeepSeek、豆包分享页适配。Claude 和 Grok 仅通过模拟分享路径测试。[查看验证范围](../platforms.md#分享链接验证) |
 | **1.7.0** | 统一名称为 AI Conversation Exporter。改善 Claude、Gemini、Grok 三站的 SVG、Mermaid 和浏览器可读取的已加载图片；详见[图形验证矩阵](../platform-visual-testing.md)。 |
 | **1.6.2** | 整理扩展源码和测试目录，新增贡献指南及 Chromium 自动检查；浏览器安装路径不变。 |
 | **1.6.1** | 扩展设置与 README 新增繁體中文，默认语言仍为英语。 |
