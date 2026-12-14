@@ -41,6 +41,8 @@
   function pageKind(value) {
     const page = supportedUrl(value);
     if (!page) return null;
+    const codex = page.pathname.match(/^\/s\/(cx_[a-z0-9_-]{1,128})\/?$/i);
+    if (codex) return { kind: "codex-share", id: codex[1] };
     if (page.searchParams.get("temporary-chat") === "true") return { kind: "temporary", id: "" };
     let match = page.pathname.match(/^\/share\/(?:e\/)?([0-9a-f-]{36})\/?$/i);
     if (match && UUID.test(match[1])) return { kind: "shared", id: match[1].toLowerCase() };
@@ -818,11 +820,62 @@
     }
   }
 
+  // Codex shares expose rendered turns, not a ChatGPT conversation UUID.
+  // Normalize in an inert document so the existing sanitizer and media pass
+  // see the same messages, without mutating the live page or fetching a session.
+  function codexShareDocument(doc, url) {
+    const copy = doc.implementation.createHTMLDocument(doc.title);
+    const base = copy.createElement("base");
+    base.href = url;
+    copy.head.append(base);
+    const main = copy.createElement("main");
+    copy.body.append(main);
+    for (const row of doc.querySelectorAll("main [data-turn-transcript] [data-transcript-key]")) {
+      if (row.closest("aside, nav, [hidden], [aria-hidden=true], [data-open=false]") ||
+          row.parentElement.closest("[data-transcript-key]")) continue;
+      const answer = row.matches('[data-turn-response="answer"], [data-local-conversation-final-assistant="true"]');
+      const body = answer ? row.querySelector("article") || row : row.querySelector("[data-user-message-bubble]");
+      if (!body || (!answer && row.hasAttribute("data-turn-response"))) continue;
+      const message = copy.importNode(body, true);
+      message.querySelectorAll('[data-markdown-copy="exclude"], [data-code-block-controls], [data-cot], [data-assistant-reasoning-summary], [data-transcript-key], button, script, style').forEach(el => el.remove());
+      for (const block of message.querySelectorAll("[data-code-block]")) {
+        const code = block.querySelector("[data-code-block-source] code");
+        if (!code) continue;
+        const pre = copy.createElement("pre");
+        pre.append(code);
+        block.replaceWith(pre);
+      }
+      if (answer) {
+        const walker = copy.createTreeWalker(message, 4);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (!node.parentElement.closest("pre, code")) {
+            node.data = node.data.replace(/:codex-annotation\{[^{}\r\n]{1,512}\}/g, "");
+          }
+        }
+      }
+      if (!message.textContent.trim() && !message.querySelector("img")) continue;
+      message.setAttribute("data-message-author-role", answer ? "assistant" : "user");
+      message.setAttribute("data-message-id", row.getAttribute("data-transcript-key"));
+      main.append(message);
+    }
+    return copy;
+  }
+
   async function collectConversation(options = {}) {
     const doc = options.document || root.document;
     const url = cleanString(options.url || (doc && doc.location && doc.location.href) || "", 4000);
     const route = pageKind(url);
     const page = supportedUrl(url);
+    if (route?.kind === "codex-share" && doc?.implementation && api.extractConversation) {
+      const copy = codexShareDocument(doc, url);
+      const source = copy.querySelector("[data-message-author-role]") ? copy : doc;
+      const model = normalizeConversation(api.extractConversation(source, url), {
+        url, kind: "shared", conversationId: route.id, complete: false
+      });
+      addDomAssets(source, model);
+      return model;
+    }
     const octaneRows = route && page && typeof api.readOctaneTranscript === "function"
       ? api.readOctaneTranscript(doc, { shareId: route.kind === "shared" ? route.id : undefined }) : [];
     const comparisonSources = new Map(octaneRows.filter(row => row.dil).map(row => [row.id, row.dil]));

@@ -88,7 +88,7 @@ To update an unpacked installation, run `git pull --ff-only` in the checkout. Re
 | Platform | What the extension can read |
 | --- | --- |
 | **Claude, Gemini, Grok** | Reads recognized messages already loaded in the conversation. Supported diagrams and math render locally; loaded images are embedded when the browser allows pixel access. Earlier messages may need to be loaded manually. |
-| **ChatGPT** | Structured history returned for the open conversation, including available branches. If it falls back to the webpage, the reader labels the result as partial. Shared and temporary conversations depend on what the page makes available. |
+| **ChatGPT** | Structured history returned for the open conversation, including available branches. Standard shares (`/share/…`) and Codex shares (`/s/cx_…`) can be opened directly. For Codex shares, wait for the messages to load, then click **Select**. Temporary conversations depend on what the page makes available. The reader marks page-only exports as partial because earlier turns may be missing. |
 | **Qwen, DeepSeek, Kimi, Doubao** | Reads recognized messages currently loaded on the page. Media availability varies by provider. |
 
 See the [platform matrix](docs/platforms.md) for supported domains and details. AI Conversation Exporter is not an account-wide backup. It cannot recover deleted or inaccessible messages, expired attachments, or every interactive widget.

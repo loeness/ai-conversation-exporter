@@ -286,6 +286,34 @@ test("collects a persistent conversation with ephemeral session token", async ()
   dom.window.close();
 });
 
+test("Codex short shares preserve visible turns, media and fenced code without session requests", async () => {
+  const url = "https://chatgpt.com/s/cx_0123456789abcdef0123456789abcdef/?ref=test#turn";
+  const dom = new JSDOM('<title>Shared example</title><main><section data-turn-transcript="live">' +
+    '<div data-transcript-key="m1"><article><div data-user-message-bubble>Question<img src="/demo.png"></div></article></div>' +
+    '<div data-transcript-key="internal" data-turn-response="analysis">Hidden reasoning</div>' +
+    '<div data-open="false"><div data-transcript-key="old" data-turn-response="answer">Old reply</div></div>' +
+    '<div data-transcript-key="m2" data-turn-response="answer"><article><p>Answer:codex-annotation{index="1"}</p>' +
+    '<div data-code-block><div data-markdown-copy="exclude">Copy code</div>' +
+    '<div data-code-block-source><code data-language="js"><span>if (ok)</span>\n  run()</code></div></div>' +
+    '<code>:codex-annotation{example}</code></article></div></section></main>', { url });
+  const document = dom.window.document;
+  const before = document.body.innerHTML;
+  const calls = [];
+  const model = await globalThis.GptExporter.collectConversation({
+    document, url, fetch: async () => calls.push("fetch"), bridge: async () => calls.push("bridge")
+  });
+  assert.deepEqual(calls, []);
+  assert.deepEqual(model.messages.map(m => [m.id, m.role]), [["m1", "user"], ["m2", "assistant"]]);
+  assert.equal(model.source.kind, "shared");
+  assert.equal(model.source.complete, false);
+  assert.equal(model.assets[0].messageId, "m1");
+  assert.ok(model.messages[1].markdown.includes(FENCE + "js\nif (ok)\n  run()\n" + FENCE));
+  assert.ok(model.messages[1].markdown.includes(":codex-annotation{example}"));
+  assert.doesNotMatch(model.messages[1].text, /Copy code|index=/);
+  assert.equal(document.body.innerHTML, before);
+  dom.window.close();
+});
+
 test("uses share snapshots on both supported shared route shapes", async () => {
   for (const url of [
     "https://chatgpt.com/share/" + IDS.share,
